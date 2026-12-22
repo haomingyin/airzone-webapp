@@ -77,6 +77,7 @@ Open Settings with the button at the top right.
   - **Host**: the Airzone box or the relay, for example `192.168.50.10`. The host `demo` shows fake rooms without touching any AC.
   - **Port** (optional): empty means 3000, or 443 when HTTPS is on.
   - **Use HTTPS**: for an address behind a certificate.
+  - **System ID** and **Zone ID**: what the health check asks the AC for, both 1 unless changed. Every room of that system is shown whichever zone is set. Zone 0 means all zones.
 - **Title**: the name shown at the top and on the home screen. Empty shows as "Airzone".
 - **Sync every**: how often the AC is read: 3, 5, 10, 30 or 60 seconds. Starts at 10.
 - **Language**: English or 中文 (also at the bottom of the main page).
@@ -92,7 +93,7 @@ Settings shows a link for the selected profile, with a **Copy** button and a **Q
 http://192.168.50.7:8080/?server=192.168.50.7:8080&name=Home
 ```
 
-Opening it, or scanning the QR code, adds that profile on the phone and switches to it. If a profile with the same address already exists, it is selected instead. A link is applied once per distinct value, so a change made later in Settings is not undone when the same link or home screen icon is opened again.
+A System ID or Zone ID other than 1 is added as `&system=2` or `&zone=3`. Opening it, or scanning the QR code, adds that profile on the phone and switches to it. If a profile with the same address already exists, it is selected instead. A link is applied once per distinct value, so a change made later in Settings is not undone when the same link or home screen icon is opened again.
 
 ### Where settings are kept
 
@@ -104,6 +105,7 @@ Everything is in the browser's local storage, with no expiry date, and nothing i
 ## Good to know
 
 - Choosing a user mode makes the Airzone re-apply that mode's preset temperatures, which can overwrite a room's target.
+- Each sync sends three reads: the health check (`GET /api/v1/hvac?systemid=1&zoneid=1`, using the profile's System ID and Zone ID), then all rooms of that system (`zoneid=0`), then the system itself (`systemid=1` alone) for the user mode. With Zone ID 0 the health check and the rooms read are the same request, so it is sent once.
 - After a change the Airzone takes about 4 seconds to report the new value, so the app keeps showing what you set for 6 seconds before reading it back.
 - The Airzone has no system-wide timer, so the all-rooms control sets the timer on each room that is on. It shows a value only when those rooms agree.
 - The app has been exercised in a desktop browser at iPhone sizes against a real system, including target temperature and timer changes through the relay. Turning rooms on, switching user mode and switching AC mode were tested only against the built-in `demo` rooms.

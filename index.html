@@ -584,6 +584,7 @@
     overflow-wrap: anywhere;
   }
   .field-grid { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 10px; margin-top: 14px; }
+  .field-grid.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
   .switch-row .field-label { margin: 0; }
   .settings .switch { --accent: var(--auto); }
@@ -699,6 +700,10 @@ const I18N = {
     host: 'Host',
     port: 'Port',
     useHttps: 'Use HTTPS',
+    systemId: 'System ID',
+    zoneId: 'Zone ID',
+    idHint: 'The health check asks the AC for this system and zone on every sync. Every room of the system is shown whichever zone is set.',
+    idInvalid: 'The system ID must be 1 to 32 and the zone ID 0 to 32.',
     hostHint: 'The Airzone box or a relay. Leave the port empty for 3000, or for 443 with HTTPS. Use the host "demo" to try the app with fake rooms.',
     hostInvalid: 'That host or port does not look right. Example host: 192.168.50.10',
     showQr: 'QR code',
@@ -783,6 +788,10 @@ const I18N = {
     host: '主机',
     port: '端口',
     useHttps: '使用 HTTPS',
+    systemId: '系统 ID',
+    zoneId: '区域 ID',
+    idHint: '每次同步时，健康检查会向空调读取该系统的这个区域。无论填哪个区域，都会显示该系统的所有房间。',
+    idInvalid: '系统 ID 需为 1 到 32，区域 ID 需为 0 到 32。',
     hostHint: 'Airzone 主机或中继的地址。端口留空时默认为 3000，使用 HTTPS 时默认为 443。主机填“demo”可用模拟房间试用。',
     hostInvalid: '主机或端口不正确。主机示例：192.168.50.10',
     showQr: '二维码',
@@ -883,8 +892,20 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 const ADD_PROFILE_OPTION = '+add';
 
 // Everything is kept in localStorage only, with no expiry:
-//   { profiles: [{ id, name, server }], active, lang, theme, title, sync, urlServer }
-// A profile is a named AC server address. An empty name shows as "Home".
+//   { profiles: [{ id, name, server, system, zone }], active, lang, theme, title, sync, urlServer }
+// A profile is a named AC server address, plus the system and zone the health
+// check asks for (both 1 unless changed). An empty name shows as "Home".
+// A system or zone ID typed in Settings or given in a link: a whole number from
+// `min` to 32. Empty means 1. Anything else is null.
+function parseId(input, min) {
+  const text = String(input ?? '').trim();
+  if (!text) return 1;
+  if (!/^\d{1,2}$/.test(text)) return null;
+  const id = Number(text);
+  return id >= min && id <= 32 ? id : null;
+}
+const newProfile = (name, server, system = 1, zone = 1) => ({ id: newId(), name, server, system, zone });
+
 function loadSettings() {
   const result = {
     profiles: [],
@@ -901,11 +922,17 @@ function loadSettings() {
       for (const item of stored.profiles) {
         const server = item && normalizeServer(item.server);
         if (!server || typeof item.id !== 'string' || !item.id || result.profiles.some((p) => p.id === item.id)) continue;
-        result.profiles.push({ id: item.id, name: typeof item.name === 'string' ? item.name.slice(0, 30) : '', server });
+        result.profiles.push({
+          id: item.id,
+          name: typeof item.name === 'string' ? item.name.slice(0, 30) : '',
+          server,
+          system: parseId(item.system, 1) ?? 1,
+          zone: parseId(item.zone, 0) ?? 1,
+        });
       }
     } else if (normalizeServer(stored.server)) {
       // Saved by an earlier version, which had a single address.
-      result.profiles.push({ id: newId(), name: '', server: normalizeServer(stored.server) });
+      result.profiles.push(newProfile('', normalizeServer(stored.server)));
     }
     if (typeof stored.active === 'string') result.active = stored.active;
     if (stored.lang === 'en' || stored.lang === 'zh') result.lang = stored.lang;
@@ -916,7 +943,7 @@ function loadSettings() {
   } catch {
     // Unreadable or blocked storage: run with defaults.
   }
-  if (!result.profiles.length) result.profiles.push({ id: newId(), name: '', server: DEFAULT_SERVER });
+  if (!result.profiles.length) result.profiles.push(newProfile('', DEFAULT_SERVER));
   if (!result.profiles.some((p) => p.id === result.active)) result.active = result.profiles[0].id;
   return result;
 }
@@ -950,19 +977,22 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
   const fromLink = params.get('server');
   if (!fromLink) return;
   const name = (params.get('name') || '').trim().slice(0, 30);
-  const token = name ? `${fromLink}|${name}` : fromLink;
+  const system = parseId(params.get('system'), 1) ?? 1;
+  const zone = parseId(params.get('zone'), 0) ?? 1;
+  let token = name ? `${fromLink}|${name}` : fromLink;
+  if (system !== 1 || zone !== 1) token += `|${system}.${zone}`;
   if (token === settings.urlServer) return;
   const server = normalizeServer(fromLink);
   if (!server) return;
   settings.urlServer = token;
-  let profile = settings.profiles.find((p) => p.server === server);
+  let profile = settings.profiles.find((p) => p.server === server && p.system === system && p.zone === zone);
   const only = settings.profiles.length === 1 ? settings.profiles[0] : null;
   if (!profile && only && only.server === DEFAULT_SERVER && !only.name) {
     // Nothing has been set up yet: the link configures the starting profile.
-    only.server = server;
+    Object.assign(only, { server, system, zone });
     profile = only;
   } else if (!profile) {
-    profile = { id: newId(), name: name || displayServer(server), server };
+    profile = newProfile(name || displayServer(server), server, system, zone);
     settings.profiles.push(profile);
   }
   if (name && !profile.name) profile.name = name;
@@ -977,7 +1007,8 @@ function shareLink() {
   const profile = activeProfile();
   const address = encodeURIComponent(displayServer(profile.server)).replace(/%3A/gi, ':').replace(/%2F/gi, '/');
   const name = profile.name.trim();
-  return `${location.origin}${location.pathname}?server=${address}${name ? `&name=${encodeURIComponent(name)}` : ''}`;
+  const ids = `${profile.system !== 1 ? `&system=${profile.system}` : ''}${profile.zone !== 1 ? `&zone=${profile.zone}` : ''}`;
+  return `${location.origin}${location.pathname}?server=${address}${name ? `&name=${encodeURIComponent(name)}` : ''}${ids}`;
 }
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1142,7 +1173,12 @@ const demo = {
 async function demoRequest(method, body) {
   await new Promise((resolve) => setTimeout(resolve, 150));
   if (method === 'GET') {
-    return structuredClone('zoneID' in body ? { systems: [{ data: demo.zones }] } : { systems: demo.systems });
+    const system = demo.systems.find((s) => s.systemID === body.systemID);
+    if (!system) throw fail('device', 'systemid not available');
+    if (!('zoneID' in body)) return structuredClone({ data: system });
+    const found = demo.zones.filter((z) => z.systemID === body.systemID && (body.zoneID === 0 || z.zoneID === body.zoneID));
+    if (!found.length) throw fail('device', 'zoneid not available');
+    return structuredClone({ data: found });
   }
   const { systemID, zoneID, ...changes } = body;
   if (zoneID === undefined) {
@@ -1196,13 +1232,18 @@ function sync() {
       lastSyncStart = Date.now();
       const mine = generation;
       try {
-        const reply = await airzone('GET', { systemID: 0, zoneID: 0 });
+        const { system, zone } = activeProfile();
+        // The health check asks for the system and zone set in Settings. Zone 0
+        // means every zone, which the read below already does.
+        if (zone !== 0) await airzone('GET', { systemID: system, zoneID: zone });
+        // Then every room of that system, and the system itself.
+        const reply = await airzone('GET', { systemID: system, zoneID: 0 });
         const list = [];
         for (const system of reply.systems || []) list.push(...(system.data || []));
         if (!reply.systems && Array.isArray(reply.data)) list.push(...reply.data);
         let systems = null;
         try {
-          const info = await airzone('GET', { systemID: 127 });
+          const info = await airzone('GET', { systemID: system });
           systems = info.systems || (info.data ? [].concat(info.data) : []);
         } catch {
           // Older firmware may not answer this; keep what we had.
@@ -1639,7 +1680,7 @@ function settingsHtml() {
   const profile = activeProfile();
   const parts = serverParts(profile.server);
   // The one starting profile, untouched, has nothing to delete.
-  const untouched = settings.profiles.length === 1 && !profile.name && profile.server === DEFAULT_SERVER;
+  const untouched = settings.profiles.length === 1 && !profile.name && profile.server === DEFAULT_SERVER && profile.system === 1 && profile.zone === 1;
   const rows = settings.profiles
     .map(
       (p) => `
@@ -1683,8 +1724,19 @@ function settingsHtml() {
             <span class="field-label" id="https-label">${escapeHtml(t('useHttps'))}</span>
             <button type="button" class="switch" role="switch" id="set-https" data-act="https" aria-checked="${parts.https}" aria-labelledby="https-label"><span class="switch-track"></span></button>
           </div>
+          <div class="field-grid even">
+            <div>
+              <label class="field-label" for="set-system">${escapeHtml(t('systemId'))}</label>
+              <input type="text" class="mono" id="set-system" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" enterkeyhint="done" placeholder="1" value="${profile.system}">
+            </div>
+            <div>
+              <label class="field-label" for="set-zone">${escapeHtml(t('zoneId'))}</label>
+              <input type="text" class="mono" id="set-zone" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" enterkeyhint="done" placeholder="1" value="${profile.zone}">
+            </div>
+          </div>
           <p class="field-error" id="server-error" role="alert"></p>
           <p class="hint">${escapeHtml(t('hostHint'))}</p>
+          <p class="hint">${escapeHtml(t('idHint'))}</p>
           <div class="form-actions">
             <button type="submit" class="btn primary">${escapeHtml(t('save'))}</button>
           </div>
@@ -1750,7 +1802,7 @@ function switchProfile(id) {
 }
 
 function addProfile() {
-  const profile = { id: newId(), name: t('newProfileName', { n: settings.profiles.length + 1 }), server: DEFAULT_SERVER };
+  const profile = newProfile(t('newProfileName', { n: settings.profiles.length + 1 }), DEFAULT_SERVER);
   settings.profiles.push(profile);
   settings.active = profile.id;
   saveSettings();
@@ -1772,7 +1824,7 @@ function deleteProfile(id) {
   const wasActive = profile.id === settings.active;
   settings.profiles = settings.profiles.filter((p) => p !== profile);
   // There is always one profile: deleting the last starts over with the default.
-  if (!settings.profiles.length) settings.profiles.push({ id: newId(), name: '', server: DEFAULT_SERVER });
+  if (!settings.profiles.length) settings.profiles.push(newProfile('', DEFAULT_SERVER));
   if (wasActive) settings.active = settings.profiles[0].id;
   // Let the link or QR code that created a profile add it again later.
   settings.urlServer = '';
@@ -1789,6 +1841,8 @@ function readProfileForm() {
     host: document.getElementById('set-host').value,
     port: document.getElementById('set-port').value,
     https: document.getElementById('set-https').getAttribute('aria-checked') === 'true',
+    system: document.getElementById('set-system').value,
+    zone: document.getElementById('set-zone').value,
   };
 }
 
@@ -1797,6 +1851,8 @@ function writeProfileForm(form) {
   document.getElementById('set-host').value = form.host;
   document.getElementById('set-port').value = form.port;
   setHttpsSwitch(form.https);
+  document.getElementById('set-system').value = form.system;
+  document.getElementById('set-zone').value = form.zone;
 }
 
 function setHttpsSwitch(on) {
@@ -1811,10 +1867,16 @@ function saveProfileFromForm() {
     document.getElementById('server-error').textContent = t('hostInvalid');
     return;
   }
+  const system = parseId(form.system, 1);
+  const zone = parseId(form.zone, 0);
+  if (system === null || zone === null) {
+    document.getElementById('server-error').textContent = t('idInvalid');
+    return;
+  }
   const profile = activeProfile();
-  const moved = profile.server !== server;
+  const moved = profile.server !== server || profile.system !== system || profile.zone !== zone;
   profile.name = form.name.trim().slice(0, 30);
-  profile.server = server;
+  Object.assign(profile, { server, system, zone });
   saveSettings();
   if (moved) reconnect();
   renderAll();
