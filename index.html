@@ -431,6 +431,7 @@
     font-weight: 600;
     white-space: nowrap;
   }
+  .btn svg { flex: none; width: 18px; height: 18px; margin-right: 6px; }
   .btn:active { background: var(--control-press); }
   .btn.primary { background: var(--cool); color: var(--on-accent); }
   .btn.primary:active { opacity: 0.8; }
@@ -473,8 +474,6 @@
   }
   input.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 16px; }
   .link-text {
-    flex: 1 1 auto;
-    min-width: 0;
     padding: 11px 14px;
     border: 1px solid var(--line);
     border-radius: 13px;
@@ -509,6 +508,84 @@
     transition: opacity 0.2s, transform 0.2s;
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .opt:disabled { opacity: 0.4; cursor: default; }
+
+  /* Under the header: the AC server on the left, the profile dropdown on the
+     right, below the settings button. */
+  .subhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 10px 0 14px; }
+  .subhead .server-line { margin: 0; }
+  .profile-select-wrap { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; margin-left: auto; }
+  .profile-select-wrap svg { position: absolute; right: 13px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+  #profile-select {
+    max-width: 100%;
+    min-height: 44px;
+    padding: 0 38px 0 16px;
+    border: 0;
+    border-radius: 22px;
+    background: var(--control);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  #profile-select:focus-visible { outline: 3px solid var(--cool); outline-offset: 2px; }
+
+  /* Timers */
+  .seg-row { grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .seg-row .opt { min-height: 48px; font-size: 15px; }
+  .seg-row .opt[data-value="0"] { --accent: var(--stop); }
+  .timer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .timer-label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .timer-label svg { width: 18px; height: 18px; }
+  .timer .seg-plain { flex: 1 1 210px; }
+  .timer .seg-plain .opt { min-height: 40px; font-size: 14px; }
+
+  /* Settings: profiles and the address fields */
+  .profile-list { display: grid; gap: 6px; margin-bottom: 12px; }
+  .profile-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 12px;
+    border: 1.5px solid transparent;
+    border-radius: 14px;
+    background: var(--bg);
+    text-align: left;
+  }
+  .profile-row[aria-checked="true"] { border-color: var(--cool); }
+  .radio { flex: none; width: 22px; height: 22px; border: 2px solid var(--muted); border-radius: 50%; }
+  .profile-row[aria-checked="true"] .radio { border: 7px solid var(--cool); }
+  .profile-text { display: grid; min-width: 0; }
+  .profile-name { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .profile-address {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 13px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .field-grid { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 10px; margin-top: 14px; }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+  .switch-row .field-label { margin: 0; }
+  .settings .switch { --accent: var(--auto); }
+  .form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
+  .btn.danger { padding: 0 6px; background: none; color: var(--danger); font-weight: 500; }
+  .share-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .qr { margin-top: 14px; text-align: center; }
+  .qr img { display: inline-block; width: min(260px, 100%); height: auto; border: 1px solid var(--line); border-radius: 12px; }
 
   [data-mode="cool"] { --accent: var(--cool); }
   [data-mode="heat"] { --accent: var(--heat); }
@@ -601,14 +678,32 @@ const I18N = {
     viewOnlyTitle: 'View only',
     viewOnly: 'This address can be read, but the browser blocked the change. The Airzone box does not accept changes from web pages directly; set the AC server address to a relay to control the AC.',
     title: 'Title',
-    serverAddress: 'AC server address',
-    serverHint: 'Host and port of the Airzone box or of a relay, for example 192.168.50.10:3000. Port 3000 is assumed when left out. Type "demo" to try the app with fake rooms.',
-    serverInvalid: 'That does not look like an address. Example: 192.168.50.10:3000',
     save: 'Save',
     saved: 'Saved',
-    useDefault: 'Use the default ({server})',
-    shareLink: 'Link with this address',
-    shareHint: 'Opening this link, or a QR code of it, sets this AC server address on that phone.',
+    defaultProfile: 'Home',
+    profile: 'Profile',
+    profiles: 'Profiles',
+    addProfile: 'Add profile',
+    newProfileName: 'Profile {n}',
+    deleteProfile: 'Delete this profile',
+    deleteConfirm: 'Delete the profile "{name}"?',
+    profileName: 'Name',
+    host: 'Host',
+    port: 'Port',
+    useHttps: 'Use HTTPS',
+    hostHint: 'The Airzone box or a relay. Leave the port empty for 3000, or for 443 with HTTPS. Use the host "demo" to try the app with fake rooms.',
+    hostInvalid: 'That host or port does not look right. Example host: 192.168.50.10',
+    showQr: 'QR code',
+    hideQr: 'Hide QR code',
+    qrAlt: 'QR code of the link for this profile',
+    qrTooLong: 'This link is too long for a QR code.',
+    timer: 'Timer',
+    timerAll: 'Timer · rooms that are on',
+    timerOff: 'Off',
+    timerMin: '{n} min',
+    timerFor: '{room} timer',
+    shareLink: 'Link for this profile',
+    shareHint: 'Opening this link, or scanning its QR code, adds this profile on that phone.',
     copy: 'Copy',
     copied: 'Copied',
     copyFailed: 'Select the link and copy it',
@@ -617,7 +712,7 @@ const I18N = {
     themeAuto: 'Auto',
     themeLight: 'Light',
     themeDark: 'Dark',
-    storedLocally: 'Settings are saved only in this browser.',
+    storedLocally: 'Settings and profiles are saved only in this browser, with no expiry date.',
   },
   zh: {
     appTitle: '空调',
@@ -664,14 +759,32 @@ const I18N = {
     viewOnlyTitle: '仅可查看',
     viewOnly: '此地址可以读取，但浏览器拦截了更改。Airzone 主机不接受网页直接发出的更改；要控制空调，请把空调服务器地址设为中继。',
     title: '标题',
-    serverAddress: '空调服务器地址',
-    serverHint: 'Airzone 主机或中继的地址和端口，例如 192.168.50.10:3000。不填端口时默认为 3000。输入“demo”可用模拟房间试用。',
-    serverInvalid: '这不像是一个地址。例如：192.168.50.10:3000',
     save: '保存',
     saved: '已保存',
-    useDefault: '使用默认地址（{server}）',
-    shareLink: '包含此地址的链接',
-    shareHint: '打开此链接或它的二维码，即可在那台手机上设置这个空调服务器地址。',
+    defaultProfile: '家',
+    profile: '配置',
+    profiles: '配置',
+    addProfile: '添加配置',
+    newProfileName: '配置 {n}',
+    deleteProfile: '删除此配置',
+    deleteConfirm: '删除配置“{name}”？',
+    profileName: '名称',
+    host: '主机',
+    port: '端口',
+    useHttps: '使用 HTTPS',
+    hostHint: 'Airzone 主机或中继的地址。端口留空时默认为 3000，使用 HTTPS 时默认为 443。主机填“demo”可用模拟房间试用。',
+    hostInvalid: '主机或端口不正确。主机示例：192.168.50.10',
+    showQr: '二维码',
+    hideQr: '隐藏二维码',
+    qrAlt: '此配置链接的二维码',
+    qrTooLong: '链接太长，无法生成二维码。',
+    timer: '定时',
+    timerAll: '定时 · 已开启的房间',
+    timerOff: '关',
+    timerMin: '{n} 分钟',
+    timerFor: '{room} 定时',
+    shareLink: '此配置的链接',
+    shareHint: '打开此链接或扫描它的二维码，即可在那台手机上添加此配置。',
     copy: '复制',
     copied: '已复制',
     copyFailed: '请选中链接后复制',
@@ -680,7 +793,7 @@ const I18N = {
     themeAuto: '自动',
     themeLight: '浅色',
     themeDark: '深色',
-    storedLocally: '设置仅保存在此浏览器中。',
+    storedLocally: '设置和配置仅保存在此浏览器中，没有过期时间。',
   },
 };
 
@@ -716,11 +829,53 @@ function normalizeServer(input) {
   return `${url.protocol}//${host}${path}`;
 }
 
-const displayServer = (server) => (server === 'demo' ? 'demo' : server.replace(/^http:\/\//, ''));
+// Short form for display and links: "http://" is dropped when a port follows.
+// (Without a port it stays, because a bare host is read as port 3000.)
+const displayServer = (server) => (/^http:\/\/[^/]*:\d+(\/|$)/.test(server) ? server.replace(/^http:\/\//, '') : server);
 
+// An address split into the separate fields shown in Settings.
+function serverParts(server) {
+  if (server === 'demo') return { host: 'demo', port: '', https: false };
+  const url = new URL(server);
+  const https = url.protocol === 'https:';
+  // An address on plain HTTP's own port 80 has no port in it; show the 80,
+  // since an empty port field means 3000.
+  return { host: url.hostname + url.pathname.replace(/\/+$/, ''), port: url.port || (https ? '' : '80'), https };
+}
+
+// Host, optional port and the HTTPS choice -> an address, or null if unusable.
+// With no port: 3000 (the Airzone port) for plain HTTP, the standard 443 for
+// HTTPS. A whole address pasted into the host field is understood as well.
+function serverFromParts(host, port, https) {
+  const text = String(host == null ? '' : host).trim();
+  if (!text) return null;
+  if (text.toLowerCase() === 'demo') return 'demo';
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) return normalizeServer(text);
+  const slash = text.indexOf('/');
+  let name = slash === -1 ? text : text.slice(0, slash);
+  const path = slash === -1 ? '' : text.slice(slash);
+  let portText = String(port == null ? '' : port).trim();
+  const own = /^(.+):(\d+)$/.exec(name);
+  if (own) {
+    name = own[1];
+    portText = own[2];
+  }
+  if (portText && (!/^\d{1,5}$/.test(portText) || Number(portText) < 1 || Number(portText) > 65535)) return null;
+  const portPart = portText ? `:${Number(portText)}` : https ? '' : `:${AIRZONE_PORT}`;
+  return normalizeServer(`${https ? 'https' : 'http'}://${name}${portPart}${path}`);
+}
+
+const newId = () => Math.random().toString(36).slice(2, 10);
+// Value of the dropdown entry that adds a profile; never a real profile id.
+const ADD_PROFILE_OPTION = '+add';
+
+// Everything is kept in localStorage only, with no expiry:
+//   { profiles: [{ id, name, server }], active, lang, theme, title, urlServer }
+// A profile is a named AC server address. An empty name shows as "Home".
 function loadSettings() {
   const result = {
-    server: DEFAULT_SERVER,
+    profiles: [],
+    active: '',
     lang: /^zh\b/i.test(navigator.language || '') ? 'zh' : 'en',
     theme: 'auto',
     title: '',
@@ -728,7 +883,17 @@ function loadSettings() {
   };
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    if (normalizeServer(stored.server)) result.server = normalizeServer(stored.server);
+    if (Array.isArray(stored.profiles)) {
+      for (const item of stored.profiles) {
+        const server = item && normalizeServer(item.server);
+        if (!server || typeof item.id !== 'string' || !item.id || result.profiles.some((p) => p.id === item.id)) continue;
+        result.profiles.push({ id: item.id, name: typeof item.name === 'string' ? item.name.slice(0, 30) : '', server });
+      }
+    } else if (normalizeServer(stored.server)) {
+      // Saved by an earlier version, which had a single address.
+      result.profiles.push({ id: newId(), name: '', server: normalizeServer(stored.server) });
+    }
+    if (typeof stored.active === 'string') result.active = stored.active;
     if (stored.lang === 'en' || stored.lang === 'zh') result.lang = stored.lang;
     if (['auto', 'light', 'dark'].includes(stored.theme)) result.theme = stored.theme;
     if (typeof stored.title === 'string') result.title = stored.title.slice(0, 40);
@@ -736,6 +901,8 @@ function loadSettings() {
   } catch {
     // Unreadable or blocked storage: run with defaults.
   }
+  if (!result.profiles.length) result.profiles.push({ id: newId(), name: '', server: DEFAULT_SERVER });
+  if (!result.profiles.some((p) => p.id === result.active)) result.active = result.profiles[0].id;
   return result;
 }
 
@@ -748,25 +915,53 @@ function saveSettings() {
 }
 
 const settings = loadSettings();
+const activeProfile = () => settings.profiles.find((p) => p.id === settings.active) || settings.profiles[0];
+const profileName = (profile) => profile.name.trim() || t('defaultProfile');
+// The address in use, readable as settings.server (and saved under that name,
+// which an older copy of this page still understands).
+Object.defineProperty(settings, 'server', { enumerable: true, get: () => activeProfile().server });
 
-// A link such as ...?server=192.168.50.10:3000 sets the address. It is applied
-// once per distinct value, so a later change made in Settings is not undone
-// each time the same link (for example a home screen icon) is opened again.
-(function applyServerFromLink() {
-  const fromLink = new URLSearchParams(location.search).get('server');
-  if (!fromLink || fromLink === settings.urlServer) return;
+// Ask the browser not to clear this site's storage on its own. Only offered on
+// https:// pages; elsewhere the data simply stays until the browser removes it.
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+// A link such as ...?server=192.168.50.10:3000&name=Home adds that profile and
+// switches to it. It is applied once per distinct link, so a later change made
+// in Settings is not undone each time the same link (for example a home screen
+// icon) is opened again.
+(function applyProfileFromLink() {
+  const params = new URLSearchParams(location.search);
+  const fromLink = params.get('server');
+  if (!fromLink) return;
+  const name = (params.get('name') || '').trim().slice(0, 30);
+  const token = name ? `${fromLink}|${name}` : fromLink;
+  if (token === settings.urlServer) return;
   const server = normalizeServer(fromLink);
   if (!server) return;
-  settings.server = server;
-  settings.urlServer = fromLink;
+  settings.urlServer = token;
+  let profile = settings.profiles.find((p) => p.server === server);
+  const only = settings.profiles.length === 1 ? settings.profiles[0] : null;
+  if (!profile && only && only.server === DEFAULT_SERVER && !only.name) {
+    // Nothing has been set up yet: the link configures the starting profile.
+    only.server = server;
+    profile = only;
+  } else if (!profile) {
+    profile = { id: newId(), name: name || displayServer(server), server };
+    settings.profiles.push(profile);
+  }
+  if (name && !profile.name) profile.name = name;
+  settings.active = profile.id;
   saveSettings();
 })();
 
 const appTitle = () => settings.title.trim() || t('appTitle');
 
+// The link that recreates the current profile on another phone.
 function shareLink() {
-  const value = encodeURIComponent(displayServer(settings.server)).replace(/%3A/gi, ':').replace(/%2F/gi, '/');
-  return `${location.origin}${location.pathname}?server=${value}`;
+  const profile = activeProfile();
+  const address = encodeURIComponent(displayServer(profile.server)).replace(/%3A/gi, ':').replace(/%2F/gi, '/');
+  const name = profile.name.trim();
+  return `${location.origin}${location.pathname}?server=${address}${name ? `&name=${encodeURIComponent(name)}` : ''}`;
 }
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -791,10 +986,12 @@ const ICONS = {
   night: '<path d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z"/>',
   eco: '<path d="M5 19.5C4 11 9.5 5 19.5 4.5c.5 10-5 15.5-14.5 15z"/><path d="M5 19.5c2.5-5 5.5-8 9.5-10"/>',
   vacation: '<path d="M4 8.5h16V19H4zM9 8.5V5.5h6v3M4 13h16"/>',
+  timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8M9.5 2.5h5"/>',
   minus: '<path d="M5 12h14"/>',
   plus: '<path d="M5 12h14M12 5v14"/>',
   sliders: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
   chevron: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  down: '<path d="M6 9.5 12 15.5l6-6"/>',
 };
 const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 const HEART_PATH = '<path d="M12 21s-7.6-4.9-9.4-9.7C1.3 7.8 3.6 4.4 7 4.4c2 0 3.7 1 5 2.8 1.3-1.8 3-2.8 5-2.8 3.4 0 5.7 3.4 4.4 6.9C19.6 16.1 12 21 12 21z"/>';
@@ -917,9 +1114,9 @@ async function httpRequest(method, body) {
 const demo = {
   systems: [{ systemID: 1, user_mode: 4, errors: [] }],
   zones: [
-    { systemID: 1, zoneID: 1, name: 'Living room', on: 0, double_sp: 1, coolsetpoint: 25, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 25, roomTemp: 26.2, temp_step: 0.5, modes: [7, 2, 3, 5], mode: 2, humidity: 48, units: 0, errors: [], air_demand: 0, cold_demand: 0, heat_demand: 0, master_zoneID: 1 },
-    { systemID: 1, zoneID: 2, name: 'Bedroom', on: 0, double_sp: 1, coolsetpoint: 24, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 24, roomTemp: 25.5, temp_step: 1, mode: 2, humidity: 55, units: 0, errors: [], air_demand: 0, cold_demand: 0, heat_demand: 0, master_zoneID: 1 },
-    { systemID: 1, zoneID: 3, name: 'Office', on: 1, double_sp: 1, coolsetpoint: 24, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 24, roomTemp: 24.5, temp_step: 1, mode: 2, humidity: 53, units: 0, errors: [], air_demand: 1, cold_demand: 1, heat_demand: 0, master_zoneID: 1 },
+    { systemID: 1, zoneID: 1, name: 'Living room', on: 0, double_sp: 1, coolsetpoint: 25, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 25, roomTemp: 26.2, temp_step: 0.5, modes: [7, 2, 3, 5], mode: 2, humidity: 48, units: 0, sleep: 0, errors: [], air_demand: 0, cold_demand: 0, heat_demand: 0, master_zoneID: 1 },
+    { systemID: 1, zoneID: 2, name: 'Bedroom', on: 0, double_sp: 1, coolsetpoint: 24, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 24, roomTemp: 25.5, temp_step: 1, mode: 2, humidity: 55, units: 0, sleep: 0, errors: [], air_demand: 0, cold_demand: 0, heat_demand: 0, master_zoneID: 1 },
+    { systemID: 1, zoneID: 3, name: 'Office', on: 1, double_sp: 1, coolsetpoint: 24, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 24, roomTemp: 24.5, temp_step: 1, mode: 2, humidity: 53, units: 0, sleep: 0, errors: [], air_demand: 1, cold_demand: 1, heat_demand: 0, master_zoneID: 1 },
   ],
 };
 
@@ -940,6 +1137,8 @@ async function demoRequest(method, body) {
     const zone = demo.zones.find((z) => z.systemID === systemID && z.zoneID === zoneID);
     if (!zone) throw fail('device', 'zoneid not available');
     if ('on' in changes) zone.on = changes.on;
+    if ('sleep' in changes) zone.sleep = changes.sleep;
+    if (zone.on !== 1) zone.sleep = 0;
     if ('mode' in changes) for (const z of demo.zones) if (z.systemID === systemID) z.mode = changes.mode;
     if ('coolsetpoint' in changes) zone.coolsetpoint = changes.coolsetpoint;
     if ('heatsetpoint' in changes) zone.heatsetpoint = changes.heatsetpoint;
@@ -1163,6 +1362,11 @@ function alertText(record) {
 }
 
 const zoneName = (zone) => zone.name || t('zone', { n: zone.zoneID });
+const zoneTarget = (zone) => ({ key: zoneKey(zone), ids: { systemID: zone.systemID, zoneID: zone.zoneID }, name: zoneName(zone) });
+
+// The Airzone sleep timer: the room turns itself off after this many minutes.
+const TIMER_VALUES = [0, 30, 60, 90];
+const timerLabel = (minutes) => (minutes === 0 ? t('timerOff') : t('timerMin', { n: minutes }));
 
 function groupSystems() {
   const systems = new Map();
@@ -1187,6 +1391,7 @@ function groupSystems() {
       modes: MODE_ORDER.filter((code) => available.includes(code)),
       info,
       hasUserMode: typeof info.user_mode === 'number',
+      hasTimer: members.some((z) => typeof z.sleep === 'number'),
     };
   });
 }
@@ -1201,11 +1406,22 @@ function renderAll(keepTyped = false) {
   document.getElementById('meta-app-title').content = appTitle();
   builtSignature = '';
   if (route() === 'settings') {
-    const typed = document.getElementById('set-server');
+    const typed = keepTyped && document.getElementById('set-host') ? readProfileForm() : null;
     page.innerHTML = settingsHtml();
-    if (keepTyped && typed) document.getElementById('set-server').value = typed.value;
+    if (typed) writeProfileForm(typed);
     return;
   }
+  // A native dropdown to switch profile (the phone shows its own picker), with
+  // a last entry that starts a new profile in Settings.
+  const picker = `
+      <span class="profile-select-wrap">
+        <select id="profile-select" aria-label="${escapeHtml(t('profile'))}">
+          ${settings.profiles.map((p) => `<option value="${escapeHtml(p.id)}"${p.id === settings.active ? ' selected' : ''}>${escapeHtml(profileName(p))}</option>`).join('')}
+          <hr>
+          <option value="${ADD_PROFILE_OPTION}">${escapeHtml(t('addProfile'))}…</option>
+        </select>
+        ${icon('down')}
+      </span>`;
   page.innerHTML = `
     <header class="top">
       <div class="top-text">
@@ -1217,7 +1433,9 @@ function renderAll(keepTyped = false) {
         <a class="icon-btn" href="#settings" aria-label="${escapeHtml(t('settings'))}">${icon('sliders')}</a>
       </div>
     </header>
-    <a class="server-line" href="#settings"><span>${escapeHtml(t('acServer'))}</span><span class="server-value">${escapeHtml(displayServer(settings.server))}</span></a>
+    <div class="subhead">
+      <a class="server-line" href="#settings"><span>${escapeHtml(t('acServer'))}</span><span class="server-value">${escapeHtml(displayServer(settings.server))}</span></a>${picker}
+    </div>
     <div class="banner" id="banner" role="status" hidden></div>
     <main id="app"></main>
     <footer>
@@ -1266,7 +1484,7 @@ function render() {
 
   const systems = groupSystems();
   const signature = systems
-    .map((s) => `${s.id}/${s.hasUserMode}/${s.modes.join('.')}/${s.zones.map((z) => `${z.zoneID}=${z.name}=${targetsFor(z).map((x) => x.field).join('+')}`).join(',')}`)
+    .map((s) => `${s.id}/${s.hasUserMode}/${s.hasTimer}/${s.modes.join('.')}/${s.zones.map((z) => `${z.zoneID}=${z.name}=${typeof z.sleep}=${targetsFor(z).map((x) => x.field).join('+')}`).join(',')}`)
     .join('|');
   if (signature !== builtSignature) {
     app.innerHTML = systems.map((s) => systemHtml(s, systems.length > 1)).join('');
@@ -1290,6 +1508,8 @@ function systemHtml(system, labelled) {
       (code) => `<button class="opt" data-act="mode" data-system="${system.id}" data-code="${code}" data-mode="${modeKey(code)}" aria-pressed="false">${icon(modeKey(code))}<span>${escapeHtml(modeLabel(code))}</span></button>`,
     )
     .join('');
+  const timerOptions = (act, attribute) =>
+    TIMER_VALUES.map((minutes) => `<button class="opt" data-act="${act}" ${attribute} data-value="${minutes}" aria-pressed="false">${escapeHtml(timerLabel(minutes))}</button>`).join('');
   const cards = system.zones
     .map((zone) => {
       const key = zoneKey(zone);
@@ -1308,6 +1528,14 @@ function systemHtml(system, labelled) {
           </div>`;
         })
         .join('');
+      const timer =
+        typeof zone.sleep === 'number'
+          ? `
+        <div class="timer">
+          <span class="timer-label">${icon('timer')}${escapeHtml(t('timer'))}</span>
+          <div class="seg seg-plain" role="group" aria-label="${escapeHtml(t('timerFor', { room: zoneName(zone) }))}">${timerOptions('sleep', `data-key="${key}"`)}</div>
+        </div>`
+          : '';
       return `
       <article class="zone" data-key="${key}">
         <div class="zone-head">
@@ -1324,7 +1552,7 @@ function systemHtml(system, labelled) {
             <div class="reading-label"></div>
           </div>
           <div class="targets">${targets}</div>
-        </div>
+        </div>${timer}
       </article>`;
     })
     .join('');
@@ -1334,6 +1562,7 @@ function systemHtml(system, labelled) {
       <div class="controls">
         ${system.hasUserMode ? `<div class="control"><h2 class="section-label">${escapeHtml(t('userMode'))}</h2><div class="seg seg-user" role="group" aria-label="${escapeHtml(t('userMode'))}">${userModes}</div></div>` : ''}
         <div class="control"><h2 class="section-label">${escapeHtml(t('acMode'))}</h2><div class="seg seg-mode" role="group" aria-label="${escapeHtml(t('acMode'))}">${modes}</div></div>
+        ${system.hasTimer ? `<div class="control"><h2 class="section-label">${escapeHtml(t('timerAll'))}</h2><div class="seg seg-row" role="group" aria-label="${escapeHtml(t('timerAll'))}">${timerOptions('sleep-all', `data-system="${system.id}"`)}</div></div>` : ''}
       </div>
       <p class="alert system-alert" role="alert"></p>
       <div class="zones">${cards}</div>
@@ -1350,6 +1579,13 @@ function updateSystem(system) {
     button.setAttribute('aria-pressed', String(Number(button.dataset.code) === system.master.mode));
   }
   setText(section.querySelector('.system-alert'), alertText(system.info));
+  // The all-rooms timer shows a value only when every room that is on agrees.
+  const timed = system.zones.filter((z) => z.on === 1 && typeof z.sleep === 'number');
+  const shared = timed.length && timed.every((z) => z.sleep === timed[0].sleep) ? timed[0].sleep : null;
+  for (const button of section.querySelectorAll('[data-act="sleep-all"]')) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.value) === shared));
+    button.disabled = timed.length === 0;
+  }
   for (const zone of system.zones) {
     const card = section.querySelector(`.zone[data-key="${zoneKey(zone)}"]`);
     if (!card) continue;
@@ -1363,6 +1599,10 @@ function updateSystem(system) {
     setText(card.querySelector('.reading-value'), formatTemp(zone.roomTemp, 1));
     const humidity = typeof zone.humidity === 'number' && zone.humidity > 0 ? ` · ${t('humidity', { n: zone.humidity })}` : '';
     setText(card.querySelector('.reading-label'), `${t('now')}${humidity}`);
+    for (const button of card.querySelectorAll('[data-act="sleep"]')) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.value) === zone.sleep));
+      button.disabled = !on;
+    }
     for (const target of targetsFor(zone)) {
       const row = card.querySelector(`.target[data-field="${target.field}"]`);
       if (!row) continue;
@@ -1377,6 +1617,17 @@ function updateSystem(system) {
 
 function settingsHtml() {
   const option = (act, value, label, current) => `<button class="opt" data-act="${act}" data-value="${value}" aria-pressed="${value === current}">${escapeHtml(label)}</button>`;
+  const profile = activeProfile();
+  const parts = serverParts(profile.server);
+  const rows = settings.profiles
+    .map(
+      (p) => `
+          <button type="button" class="profile-row" role="radio" data-act="profile" data-id="${escapeHtml(p.id)}" aria-checked="${p.id === settings.active}">
+            <span class="radio"></span>
+            <span class="profile-text"><span class="profile-name">${escapeHtml(profileName(p))}</span><span class="profile-address">${escapeHtml(displayServer(p.server))}</span></span>
+          </button>`,
+    )
+    .join('');
   return `
     <header class="top">
       <div class="top-text">
@@ -1386,27 +1637,48 @@ function settingsHtml() {
     </header>
     <main class="settings">
       <section class="card">
-        <label class="field-label" for="set-title">${escapeHtml(t('title'))}</label>
-        <input type="text" id="set-title" maxlength="40" autocomplete="off" placeholder="${escapeHtml(t('appTitle'))}" value="${escapeHtml(settings.title)}">
+        <span class="field-label" id="profiles-label">${escapeHtml(t('profiles'))}</span>
+        <div class="profile-list" role="radiogroup" aria-labelledby="profiles-label">${rows}</div>
+        <button type="button" class="btn" data-act="profile-add">${icon('plus')}${escapeHtml(t('addProfile'))}</button>
       </section>
       <section class="card">
         <form id="server-form" novalidate>
-          <label class="field-label" for="set-server">${escapeHtml(t('serverAddress'))}</label>
-          <div class="field-row">
-            <input type="text" class="mono" id="set-server" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${escapeHtml(displayServer(DEFAULT_SERVER))}" value="${escapeHtml(displayServer(settings.server))}">
-            <button type="submit" class="btn primary">${escapeHtml(t('save'))}</button>
+          <label class="field-label" for="set-name">${escapeHtml(t('profileName'))}</label>
+          <input type="text" id="set-name" maxlength="30" autocomplete="off" placeholder="${escapeHtml(t('defaultProfile'))}" value="${escapeHtml(profile.name)}">
+          <div class="field-grid">
+            <div>
+              <label class="field-label" for="set-host">${escapeHtml(t('host'))}</label>
+              <input type="text" class="mono" id="set-host" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${escapeHtml(serverParts(DEFAULT_SERVER).host)}" value="${escapeHtml(parts.host)}">
+            </div>
+            <div>
+              <label class="field-label" for="set-port">${escapeHtml(t('port'))}</label>
+              <input type="text" class="mono" id="set-port" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" enterkeyhint="done" placeholder="${parts.https ? '443' : AIRZONE_PORT}" value="${escapeHtml(parts.port)}">
+            </div>
+          </div>
+          <div class="switch-row">
+            <span class="field-label" id="https-label">${escapeHtml(t('useHttps'))}</span>
+            <button type="button" class="switch" role="switch" id="set-https" data-act="https" aria-checked="${parts.https}" aria-labelledby="https-label"><span class="switch-track"></span></button>
           </div>
           <p class="field-error" id="server-error" role="alert"></p>
-          <p class="hint">${escapeHtml(t('serverHint'))}</p>
-          <button type="button" class="btn text" data-act="server-default">${escapeHtml(t('useDefault', { server: displayServer(DEFAULT_SERVER) }))}</button>
+          <p class="hint">${escapeHtml(t('hostHint'))}</p>
+          <div class="form-actions">
+            <button type="submit" class="btn primary">${escapeHtml(t('save'))}</button>
+            ${settings.profiles.length > 1 ? `<button type="button" class="btn danger" data-act="profile-delete">${escapeHtml(t('deleteProfile'))}</button>` : ''}
+          </div>
         </form>
         <div class="divider"></div>
         <span class="field-label">${escapeHtml(t('shareLink'))}</span>
-        <div class="field-row">
-          <div class="link-text" id="share-link">${escapeHtml(shareLink())}</div>
+        <div class="link-text" id="share-link">${escapeHtml(shareLink())}</div>
+        <div class="share-actions">
           <button type="button" class="btn" data-act="copy">${escapeHtml(t('copy'))}</button>
+          <button type="button" class="btn" data-act="qr" aria-expanded="false" aria-controls="qr">${escapeHtml(t('showQr'))}</button>
         </div>
+        <div class="qr" id="qr" hidden></div>
         <p class="hint">${escapeHtml(t('shareHint'))}</p>
+      </section>
+      <section class="card">
+        <label class="field-label" for="set-title">${escapeHtml(t('title'))}</label>
+        <input type="text" id="set-title" maxlength="40" autocomplete="off" placeholder="${escapeHtml(t('appTitle'))}" value="${escapeHtml(settings.title)}">
       </section>
       <section class="card">
         <span class="field-label">${escapeHtml(t('language'))}</span>
@@ -1426,9 +1698,8 @@ function settingsHtml() {
 
 // ------------------------------------------------------------- settings ---
 
-function setServer(server) {
-  settings.server = server;
-  saveSettings();
+// Forget everything read from the previous address, ready to start again.
+function reconnect() {
   generation += 1;
   for (const entry of queued.values()) clearTimeout(entry.timer);
   queued.clear();
@@ -1438,21 +1709,102 @@ function setServer(server) {
   loadError = null;
   connection = 'loading';
   viewOnly = false;
+}
+
+function switchProfile(id) {
+  if (id === settings.active || !settings.profiles.some((p) => p.id === id)) return;
+  settings.active = id;
+  saveSettings();
+  reconnect();
   renderAll();
   sync();
 }
 
-function saveServerFromForm() {
-  const input = document.getElementById('set-server');
-  const server = normalizeServer(input.value);
-  const error = document.getElementById('server-error');
+function addProfile() {
+  const profile = { id: newId(), name: t('newProfileName', { n: settings.profiles.length + 1 }), server: DEFAULT_SERVER };
+  settings.profiles.push(profile);
+  settings.active = profile.id;
+  saveSettings();
+  reconnect();
+  renderAll();
+  sync();
+  const host = document.getElementById('set-host');
+  if (host) {
+    host.focus();
+    host.select();
+  }
+}
+
+function deleteProfile() {
+  if (settings.profiles.length < 2) return;
+  const profile = activeProfile();
+  if (!window.confirm(t('deleteConfirm', { name: profileName(profile) }))) return;
+  settings.profiles = settings.profiles.filter((p) => p !== profile);
+  settings.active = settings.profiles[0].id;
+  saveSettings();
+  reconnect();
+  renderAll();
+  sync();
+}
+
+// The profile form's fields, as typed (they are only stored on Save).
+function readProfileForm() {
+  return {
+    name: document.getElementById('set-name').value,
+    host: document.getElementById('set-host').value,
+    port: document.getElementById('set-port').value,
+    https: document.getElementById('set-https').getAttribute('aria-checked') === 'true',
+  };
+}
+
+function writeProfileForm(form) {
+  document.getElementById('set-name').value = form.name;
+  document.getElementById('set-host').value = form.host;
+  document.getElementById('set-port').value = form.port;
+  setHttpsSwitch(form.https);
+}
+
+function setHttpsSwitch(on) {
+  document.getElementById('set-https').setAttribute('aria-checked', String(on));
+  document.getElementById('set-port').placeholder = on ? '443' : AIRZONE_PORT;
+}
+
+function saveProfileFromForm() {
+  const form = readProfileForm();
+  const server = serverFromParts(form.host, form.port, form.https);
   if (!server) {
-    error.textContent = t('serverInvalid');
+    document.getElementById('server-error').textContent = t('hostInvalid');
     return;
   }
-  input.value = displayServer(server);
-  setServer(server);
+  const profile = activeProfile();
+  const moved = profile.server !== server;
+  profile.name = form.name.trim().slice(0, 30);
+  profile.server = server;
+  saveSettings();
+  if (moved) reconnect();
+  renderAll();
+  if (moved) sync();
   toast(t('saved'));
+}
+
+function toggleQr(button) {
+  const box = document.getElementById('qr');
+  if (!box.hidden) {
+    box.hidden = true;
+    box.textContent = '';
+    button.textContent = t('showQr');
+    button.setAttribute('aria-expanded', 'false');
+    return;
+  }
+  const matrix = qrMatrix(shareLink());
+  if (!matrix) {
+    toast(t('qrTooLong'));
+    return;
+  }
+  box.innerHTML = `<img alt="${escapeHtml(t('qrAlt'))}" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(qrSvg(matrix))}">`;
+  box.hidden = false;
+  button.textContent = t('hideQr');
+  button.setAttribute('aria-expanded', 'true');
 }
 
 async function copyShareLink() {
@@ -1480,6 +1832,266 @@ async function copyShareLink() {
     }
   }
   toast(t(done ? 'copied' : 'copyFailed'));
+}
+
+// -------------------------------------------------------------- QR code ---
+
+// A small QR Code generator: byte mode, error correction level M, versions 1
+// to 15 (up to 412 bytes). Returns rows of booleans (true = dark module), or
+// null when the text is too long.
+const QR_ECC_PER_BLOCK = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24];
+const QR_BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10];
+const QR_MAX_VERSION = 15;
+
+function qrMatrix(text) {
+  const bytes = new TextEncoder().encode(text);
+  const rawModules = (ver) => {
+    let count = (16 * ver + 128) * ver + 64;
+    if (ver >= 2) {
+      const align = Math.floor(ver / 7) + 2;
+      count -= (25 * align - 10) * align - 55;
+      if (ver >= 7) count -= 36;
+    }
+    return count;
+  };
+  const totalCodewords = (ver) => Math.floor(rawModules(ver) / 8);
+  const dataCodewords = (ver) => totalCodewords(ver) - QR_ECC_PER_BLOCK[ver] * QR_BLOCKS[ver];
+  const lengthBits = (ver) => (ver < 10 ? 8 : 16);
+
+  let ver = 1;
+  while (ver <= QR_MAX_VERSION && 4 + lengthBits(ver) + bytes.length * 8 > dataCodewords(ver) * 8) ver += 1;
+  if (ver > QR_MAX_VERSION) return null;
+
+  // Data: mode, length, the bytes, terminator, then padding to capacity.
+  const bits = [];
+  const push = (value, count) => {
+    for (let i = count - 1; i >= 0; i--) bits.push((value >>> i) & 1);
+  };
+  const capacity = dataCodewords(ver) * 8;
+  push(4, 4);
+  push(bytes.length, lengthBits(ver));
+  for (const b of bytes) push(b, 8);
+  push(0, Math.min(4, capacity - bits.length));
+  push(0, (8 - (bits.length % 8)) % 8);
+  for (let pad = 0xec; bits.length < capacity; pad ^= 0xec ^ 0x11) push(pad, 8);
+  const data = [];
+  for (let i = 0; i < bits.length; i += 8) {
+    let value = 0;
+    for (let k = 0; k < 8; k++) value = (value << 1) | bits[i + k];
+    data.push(value);
+  }
+
+  // Reed-Solomon error correction over GF(2^8), polynomial 0x11D.
+  const multiply = (x, y) => {
+    let z = 0;
+    for (let i = 7; i >= 0; i--) {
+      z = (z << 1) ^ ((z >>> 7) * 0x11d);
+      z ^= ((y >>> i) & 1) * x;
+    }
+    return z;
+  };
+  const eccLength = QR_ECC_PER_BLOCK[ver];
+  const divisor = new Array(eccLength).fill(0);
+  divisor[eccLength - 1] = 1;
+  for (let i = 0, root = 1; i < eccLength; i++, root = multiply(root, 2)) {
+    for (let j = 0; j < eccLength; j++) {
+      divisor[j] = multiply(divisor[j], root);
+      if (j + 1 < eccLength) divisor[j] ^= divisor[j + 1];
+    }
+  }
+  const remainder = (block) => {
+    const result = new Array(eccLength).fill(0);
+    for (const b of block) {
+      const factor = b ^ result.shift();
+      result.push(0);
+      for (let i = 0; i < eccLength; i++) result[i] ^= multiply(divisor[i], factor);
+    }
+    return result;
+  };
+
+  // Split into blocks, add error correction to each, then interleave.
+  const blockCount = QR_BLOCKS[ver];
+  const shortBlocks = blockCount - (totalCodewords(ver) % blockCount);
+  const shortLength = Math.floor(totalCodewords(ver) / blockCount);
+  const blocks = [];
+  for (let i = 0, offset = 0; i < blockCount; i++) {
+    const length = shortLength - eccLength + (i < shortBlocks ? 0 : 1);
+    const part = data.slice(offset, offset + length);
+    offset += length;
+    const ecc = remainder(part);
+    if (i < shortBlocks) part.push(0);
+    blocks.push(part.concat(ecc));
+  }
+  const codewords = [];
+  for (let i = 0; i < blocks[0].length; i++) {
+    blocks.forEach((block, j) => {
+      if (i !== shortLength - eccLength || j >= shortBlocks) codewords.push(block[i]);
+    });
+  }
+
+  // The grid. `fixed` marks modules that are part of the symbol's structure.
+  const size = ver * 4 + 17;
+  const dark = Array.from({ length: size }, () => new Array(size).fill(false));
+  const fixed = Array.from({ length: size }, () => new Array(size).fill(false));
+  const set = (x, y, value) => {
+    dark[y][x] = value;
+    fixed[y][x] = true;
+  };
+  const bit = (value, i) => ((value >>> i) & 1) !== 0;
+
+  for (let i = 0; i < size; i++) {
+    set(6, i, i % 2 === 0);
+    set(i, 6, i % 2 === 0);
+  }
+  const finder = (cx, cy) => {
+    for (let dy = -4; dy <= 4; dy++) {
+      for (let dx = -4; dx <= 4; dx++) {
+        const x = cx + dx;
+        const y = cy + dy;
+        if (x < 0 || x >= size || y < 0 || y >= size) continue;
+        const ring = Math.max(Math.abs(dx), Math.abs(dy));
+        set(x, y, ring !== 2 && ring !== 4);
+      }
+    }
+  };
+  finder(3, 3);
+  finder(size - 4, 3);
+  finder(3, size - 4);
+  if (ver >= 2) {
+    const count = Math.floor(ver / 7) + 2;
+    const step = Math.ceil((size - 13) / (count * 2 - 2)) * 2;
+    const positions = [6];
+    for (let p = size - 7; positions.length < count; p -= step) positions.splice(1, 0, p);
+    for (const cx of positions) {
+      for (const cy of positions) {
+        const last = size - 7;
+        if ((cx === 6 && cy === 6) || (cx === 6 && cy === last) || (cx === last && cy === 6)) continue;
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) set(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+        }
+      }
+    }
+  }
+  const drawFormat = (mask) => {
+    // Level M is 00, so the 5 data bits are just the mask number.
+    let rem = mask;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const format = ((mask << 10) | rem) ^ 0x5412;
+    for (let i = 0; i <= 5; i++) set(8, i, bit(format, i));
+    set(8, 7, bit(format, 6));
+    set(8, 8, bit(format, 7));
+    set(7, 8, bit(format, 8));
+    for (let i = 9; i < 15; i++) set(14 - i, 8, bit(format, i));
+    for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(format, i));
+    for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(format, i));
+    set(8, size - 8, true);
+  };
+  drawFormat(0);
+  if (ver >= 7) {
+    let rem = ver;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+    const version = (ver << 12) | rem;
+    for (let i = 0; i < 18; i++) {
+      const a = size - 11 + (i % 3);
+      const b = Math.floor(i / 3);
+      set(a, b, bit(version, i));
+      set(b, a, bit(version, i));
+    }
+  }
+
+  // Lay the codewords out in the zigzag, right to left.
+  let index = 0;
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let vert = 0; vert < size; vert++) {
+      for (let j = 0; j < 2; j++) {
+        const x = right - j;
+        const upward = ((right + 1) & 2) === 0;
+        const y = upward ? size - 1 - vert : vert;
+        if (fixed[y][x] || index >= codewords.length * 8) continue;
+        dark[y][x] = bit(codewords[index >>> 3], 7 - (index & 7));
+        index += 1;
+      }
+    }
+  }
+
+  // Try the 8 masks and keep the one the standard's penalty rules like best.
+  const masks = [
+    (x, y) => (x + y) % 2 === 0,
+    (x, y) => y % 2 === 0,
+    (x, y) => x % 3 === 0,
+    (x, y) => (x + y) % 3 === 0,
+    (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0,
+    (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,
+    (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0,
+    (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
+  ];
+  const applyMask = (mask) => {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) if (!fixed[y][x] && masks[mask](x, y)) dark[y][x] = !dark[y][x];
+    }
+  };
+  const penalty = () => {
+    let score = 0;
+    const line = (at) => {
+      let run = 1;
+      for (let i = 1; i < size; i++) {
+        if (at(i) !== at(i - 1)) run = 1;
+        else if (++run === 5) score += 3;
+        else if (run > 5) score += 1;
+      }
+      // Finder-like 1:1:3:1:1 with four light modules on one side.
+      const core = (o) => at(o) && !at(o + 1) && at(o + 2) && at(o + 3) && at(o + 4) && !at(o + 5) && at(o + 6);
+      for (let i = 0; i + 10 < size; i++) {
+        const lightAfter = !at(i + 7) && !at(i + 8) && !at(i + 9) && !at(i + 10);
+        const lightBefore = !at(i) && !at(i + 1) && !at(i + 2) && !at(i + 3);
+        if ((core(i) && lightAfter) || (lightBefore && core(i + 4))) score += 40;
+      }
+    };
+    let darkCount = 0;
+    for (let i = 0; i < size; i++) {
+      line((k) => dark[i][k]);
+      line((k) => dark[k][i]);
+      for (let k = 0; k < size; k++) if (dark[i][k]) darkCount += 1;
+    }
+    for (let y = 0; y + 1 < size; y++) {
+      for (let x = 0; x + 1 < size; x++) {
+        const c = dark[y][x];
+        if (c === dark[y][x + 1] && c === dark[y + 1][x] && c === dark[y + 1][x + 1]) score += 3;
+      }
+    }
+    const total = size * size;
+    score += (Math.ceil(Math.abs(darkCount * 20 - total * 10) / total) - 1) * 10;
+    return score;
+  };
+  let best = 0;
+  let bestScore = Infinity;
+  for (let mask = 0; mask < 8; mask++) {
+    applyMask(mask);
+    drawFormat(mask);
+    const score = penalty();
+    if (score < bestScore) {
+      best = mask;
+      bestScore = score;
+    }
+    applyMask(mask);
+  }
+  applyMask(best);
+  drawFormat(best);
+  return dark;
+}
+
+// Always black on white with the 4-module quiet zone scanners expect.
+function qrSvg(matrix) {
+  const quiet = 4;
+  const size = matrix.length + quiet * 2;
+  let path = '';
+  matrix.forEach((row, y) => {
+    row.forEach((on, x) => {
+      if (on) path += `M${x + quiet},${y + quiet}h1v1h-1z`;
+    });
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
 }
 
 // --------------------------------------------------------------- events ---
@@ -1512,9 +2124,24 @@ document.addEventListener('click', (event) => {
     renderAll(true);
     return;
   }
-  if (act === 'server-default') {
-    setServer(DEFAULT_SERVER);
-    toast(t('saved'));
+  if (act === 'profile') {
+    switchProfile(el.dataset.id);
+    return;
+  }
+  if (act === 'profile-add') {
+    addProfile();
+    return;
+  }
+  if (act === 'profile-delete') {
+    deleteProfile();
+    return;
+  }
+  if (act === 'https') {
+    setHttpsSwitch(el.getAttribute('aria-checked') !== 'true');
+    return;
+  }
+  if (act === 'qr') {
+    toggleQr(el);
     return;
   }
   if (act === 'copy') {
@@ -1524,10 +2151,18 @@ document.addEventListener('click', (event) => {
   if (!zones) return;
   const systems = groupSystems();
 
-  if (act === 'mode' || act === 'user-mode') {
+  if (act === 'mode' || act === 'user-mode' || act === 'sleep-all') {
     const system = systems.find((s) => String(s.id) === el.dataset.system);
-    const code = Number(el.dataset.code);
     if (!system) return;
+    if (act === 'sleep-all') {
+      // The Airzone has no system-wide timer, so set it on each room that is on.
+      const minutes = Number(el.dataset.value);
+      for (const zone of system.zones) {
+        if (zone.on === 1 && typeof zone.sleep === 'number' && zone.sleep !== minutes) change(zoneTarget(zone), { sleep: minutes });
+      }
+      return;
+    }
+    const code = Number(el.dataset.code);
     if (act === 'user-mode') {
       if (system.info.user_mode === code) return;
       change({ key: String(system.id), ids: { systemID: system.id }, name: t('userMode') }, { user_mode: code });
@@ -1543,10 +2178,13 @@ document.addEventListener('click', (event) => {
 
   const zone = systems.flatMap((s) => s.zones).find((z) => zoneKey(z) === el.dataset.key);
   if (!zone) return;
-  const target = { key: zoneKey(zone), ids: { systemID: zone.systemID, zoneID: zone.zoneID }, name: zoneName(zone) };
+  const target = zoneTarget(zone);
 
   if (act === 'power') {
     change(target, { on: zone.on === 1 ? 0 : 1 });
+  } else if (act === 'sleep') {
+    const minutes = Number(el.dataset.value);
+    if (zone.on === 1 && zone.sleep !== minutes) change(target, { sleep: minutes });
   } else if (act === 'step') {
     const setting = targetsFor(zone).find((x) => x.field === el.dataset.field);
     if (!setting) return;
@@ -1558,10 +2196,23 @@ document.addEventListener('click', (event) => {
   }
 });
 
+document.addEventListener('change', (event) => {
+  if (event.target.id !== 'profile-select') return;
+  const choice = event.target.value;
+  if (choice !== ADD_PROFILE_OPTION) {
+    switchProfile(choice);
+    return;
+  }
+  // Keep showing the profile in use, open Settings, and start the new one there.
+  event.target.value = settings.active;
+  addProfileOnSettings = true;
+  location.hash = '#settings';
+});
+
 document.addEventListener('submit', (event) => {
   if (event.target.id !== 'server-form') return;
   event.preventDefault();
-  saveServerFromForm();
+  saveProfileFromForm();
 });
 
 document.addEventListener('input', (event) => {
@@ -1570,14 +2221,17 @@ document.addEventListener('input', (event) => {
     saveSettings();
     document.title = appTitle();
     document.getElementById('meta-app-title').content = appTitle();
-  } else if (event.target.id === 'set-server') {
+  } else if (event.target.id === 'set-host' || event.target.id === 'set-port') {
     document.getElementById('server-error').textContent = '';
   }
 });
 
+let addProfileOnSettings = false;
 window.addEventListener('hashchange', () => {
   renderAll();
   window.scrollTo(0, 0);
+  if (addProfileOnSettings && route() === 'settings') addProfile();
+  addProfileOnSettings = false;
 });
 document.addEventListener('visibilitychange', wake);
 window.addEventListener('pageshow', (event) => { if (event.persisted) wake(); });

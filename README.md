@@ -10,7 +10,9 @@ It is a single static HTML file with no backend of its own. It talks to the [Air
 - **User mode**: Stop, Comfort, Eco, Night, Away, Vacation (Airzone's `user_mode`). Stop turns the whole system off.
 - **AC mode**: the modes the system offers, such as Auto, Cool, Heat, Dry. It is shared by all rooms of a system.
 - **Sync heart**: an empty grey heart that fills with red until the next sync is due, every 3 seconds while the app is on screen. It beats once when the sync succeeds and starts again from empty. It stays grey while the AC can't be reached. Tap it to sync now.
-- **Settings**: title, AC server address, language, theme. Saved in the browser only.
+- **Timers**: a 30, 60 or 90 minute timer per room (Airzone's sleep timer; the room turns itself off when it runs out), plus one control that sets it on every room that is on.
+- **Profiles**: named AC server addresses, for example one for home Wi-Fi and one for remote access. The home page has a dropdown at the top right, under the settings button, to switch profile or add another.
+- **Settings**: profiles, title, language, theme. Saved in the browser only.
 
 ## Files
 
@@ -70,26 +72,40 @@ Any reverse proxy can stand in for `relay.js` if it answers `OPTIONS` with a 2xx
 
 Open Settings with the button at the top right.
 
+- **Profiles**: pick the one in use, add one, or delete the selected one. Each has:
+  - **Name**: shown in the dropdown. Empty shows as "Home".
+  - **Host**: the Airzone box or the relay, for example `192.168.50.10`. The host `demo` shows fake rooms without touching any AC.
+  - **Port** (optional): empty means 3000, or 443 when HTTPS is on.
+  - **Use HTTPS**: for an address behind a certificate.
 - **Title**: the name shown at the top and on the home screen.
-- **AC server address**: host and port of the Airzone box or the relay. Default `192.168.50.10:3000` (`DEFAULT_SERVER` in `index.html`). Port 3000 is assumed if left out. `demo` shows fake rooms without touching any AC.
 - **Language**: English or 中文 (also at the bottom of the main page).
 - **Theme**: auto, light or dark.
 
-### Setting the address with a link or QR code
+The starting profile points at `192.168.50.10:3000` (`DEFAULT_SERVER` in `index.html`).
 
-Add `?server=` to the app's address:
+### Sharing a profile with a link or QR code
+
+Settings shows a link for the selected profile, with a **Copy** button and a **QR code** button. The QR code is generated in the page itself; nothing is sent anywhere. The link looks like this:
 
 ```
-http://192.168.50.7:8080/?server=192.168.50.7:8080
+http://192.168.50.7:8080/?server=192.168.50.7:8080&name=Home
 ```
 
-Opening the link saves that address on the phone. Settings shows the link for the current address, ready to copy into a QR code generator. A link is applied once per distinct value, so changing the address later in Settings is not undone when the same link or home screen icon is opened again.
+Opening it, or scanning the QR code, adds that profile on the phone and switches to it. If a profile with the same address already exists, it is selected instead. A link is applied once per distinct value, so a change made later in Settings is not undone when the same link or home screen icon is opened again.
+
+### Where settings are kept
+
+Everything is in the browser's local storage, with no expiry date, and nothing is stored on a server. Two limits come from browsers rather than the app:
+
+- Storage belongs to the address the app was opened from, so the same app opened from a different address starts with fresh settings. On iPhone, an app added to the Home Screen also keeps its own storage, separate from Safari.
+- Safari can clear a site's storage after seven days without a visit. Apps added to the Home Screen are not affected. A profile's link or QR code is the easy way to set it up again.
 
 ## Good to know
 
 - Choosing a user mode makes the Airzone re-apply that mode's preset temperatures, which can overwrite a room's target.
 - After a change the Airzone takes about 4 seconds to report the new value, so the app keeps showing what you set for 6 seconds before reading it back.
-- The app has been exercised in a desktop browser at iPhone sizes against a real system. Turning rooms on, switching user mode and switching AC mode were tested only against the built-in `demo` rooms.
+- The Airzone has no system-wide timer, so the all-rooms control sets the timer on each room that is on. It shows a value only when those rooms agree.
+- The app has been exercised in a desktop browser at iPhone sizes against a real system, including target temperature and timer changes through the relay. Turning rooms on, switching user mode and switching AC mode were tested only against the built-in `demo` rooms.
 
 ## Remote access
 
