@@ -9,10 +9,10 @@ It is a single static HTML file with no backend of its own. It talks to the [Air
 - **Rooms**: on or off, current temperature, humidity, target temperature, and whether the room is actively cooling or heating. Power switch and target temperature per room.
 - **User mode**: Stop, Comfort, Eco, Night, Away, Vacation (Airzone's `user_mode`). Stop turns the whole system off.
 - **AC mode**: the modes the system offers, such as Auto, Cool, Heat, Dry. It is shared by all rooms of a system.
-- **Sync heart**: an empty grey heart that fills with red until the next sync is due, every 3 seconds while the app is on screen. It beats once when the sync succeeds and starts again from empty. It stays grey while the AC can't be reached. Tap it to sync now.
+- **Sync heart**: an empty grey heart that fills with red until the next sync is due, every 10 seconds while the app is on screen (3 to 60 seconds, chosen in Settings). It beats once when the sync succeeds and starts again from empty. It stays grey while the AC can't be reached. Tap it to sync now.
 - **Timers**: a 30, 60 or 90 minute timer per room (Airzone's sleep timer; the room turns itself off when it runs out), plus one control that sets it on every room that is on.
 - **Profiles**: named AC server addresses, for example one for home Wi-Fi and one for remote access. The home page has a dropdown at the top right, under the settings button, to switch profile or add another.
-- **Settings**: profiles, title, language, theme. Saved in the browser only.
+- **Settings**: profiles, title, sync frequency, language, theme. Saved in the browser only.
 
 ## Files
 
@@ -26,7 +26,7 @@ It is a single static HTML file with no backend of its own. It talks to the [Air
 
 Two browser rules decide this, not the app. Both were checked against an Airzone webserver with firmware 4.21 (Local API 1.80).
 
-1. **Web pages can read the Airzone box directly but cannot change it.** Changes go by `PUT`. A browser first asks the box for permission (a "preflight"), and the box answers that with an error, so the browser never sends the change.
+1. **Web pages can read the Airzone box directly but cannot change it.** Reads go by `GET`, which browsers allow. Changes go by `PUT`. A browser first asks the box for permission (a "preflight"), and the box answers that with an error, so the browser never sends the change.
 2. **A page opened over `https://` cannot talk to an `http://` address.** The Airzone box only speaks `http://`. A `github.io` address is always `https://`.
 
 | Page opened from | AC server address set to | Result |
@@ -78,6 +78,7 @@ Open Settings with the button at the top right.
   - **Port** (optional): empty means 3000, or 443 when HTTPS is on.
   - **Use HTTPS**: for an address behind a certificate.
 - **Title**: the name shown at the top and on the home screen. Empty shows as "Airzone".
+- **Sync every**: how often the AC is read: 3, 5, 10, 30 or 60 seconds. Starts at 10.
 - **Language**: English or 中文 (also at the bottom of the main page).
 - **Theme**: auto, light or dark.
 

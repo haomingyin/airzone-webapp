@@ -180,7 +180,7 @@
   .heart-empty { color: var(--muted); opacity: 0.4; }
   .heart-full { color: var(--ok); clip-path: inset(100% 0 0 0); }
   .heart.cycle { animation: beat 0.42s ease-out var(--heart-delay, 0ms); }
-  .heart.cycle .heart-full { animation: heart-fill var(--heart-cycle, 3000ms) linear var(--heart-delay, 0ms) forwards; }
+  .heart.cycle .heart-full { animation: heart-fill var(--heart-cycle, 10000ms) linear var(--heart-delay, 0ms) forwards; }
   .status[data-state="ok"] { color: var(--text); }
   .status[data-state="down"] { color: var(--danger); }
   .status[data-state="loading"] .heart { animation: pulse 1s ease-in-out infinite; }
@@ -602,7 +602,7 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::after { animation: none !important; transition: none !important; }
     /* The slow fill carries information, so it stays; only the beat goes. */
-    .heart.cycle .heart-full { animation: heart-fill var(--heart-cycle, 3000ms) linear var(--heart-delay, 0ms) forwards !important; }
+    .heart.cycle .heart-full { animation: heart-fill var(--heart-cycle, 10000ms) linear var(--heart-delay, 0ms) forwards !important; }
   }
   @media (max-width: 350px) {
     h1 { font-size: 28px; }
@@ -627,7 +627,9 @@
 const DEFAULT_SERVER = 'http://192.168.50.10:3000';
 const AIRZONE_PORT = '3000';
 const STORAGE_KEY = 'climate.settings';
-const POLL_MS = 3000;
+// How often the AC is read, in seconds: the choices in Settings and the default.
+const SYNC_CHOICES = [3, 5, 10, 30, 60];
+const DEFAULT_SYNC_SECONDS = 10;
 const REQUEST_TIMEOUT_MS = 8000;
 const SETPOINT_DEBOUNCE_MS = 650;
 // After a change the Airzone needs about 4 seconds before it reports the new
@@ -713,6 +715,8 @@ const I18N = {
     copy: 'Copy',
     copied: 'Copied',
     copyFailed: 'Select the link and copy it',
+    syncEvery: 'Sync every',
+    seconds: '{n} s',
     language: 'Language',
     theme: 'Theme',
     themeAuto: 'Auto',
@@ -795,6 +799,8 @@ const I18N = {
     copy: '复制',
     copied: '已复制',
     copyFailed: '请选中链接后复制',
+    syncEvery: '同步间隔',
+    seconds: '{n} 秒',
     language: '语言',
     theme: '主题',
     themeAuto: '自动',
@@ -877,7 +883,7 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 const ADD_PROFILE_OPTION = '+add';
 
 // Everything is kept in localStorage only, with no expiry:
-//   { profiles: [{ id, name, server }], active, lang, theme, title, urlServer }
+//   { profiles: [{ id, name, server }], active, lang, theme, title, sync, urlServer }
 // A profile is a named AC server address. An empty name shows as "Home".
 function loadSettings() {
   const result = {
@@ -886,6 +892,7 @@ function loadSettings() {
     lang: /^zh\b/i.test(navigator.language || '') ? 'zh' : 'en',
     theme: 'auto',
     title: '',
+    sync: DEFAULT_SYNC_SECONDS,
     urlServer: '',
   };
   try {
@@ -904,6 +911,7 @@ function loadSettings() {
     if (stored.lang === 'en' || stored.lang === 'zh') result.lang = stored.lang;
     if (['auto', 'light', 'dark'].includes(stored.theme)) result.theme = stored.theme;
     if (typeof stored.title === 'string') result.title = stored.title.slice(0, 40);
+    if (SYNC_CHOICES.includes(stored.sync)) result.sync = stored.sync;
     if (typeof stored.urlServer === 'string') result.urlServer = stored.urlServer;
   } catch {
     // Unreadable or blocked storage: run with defaults.
@@ -922,6 +930,7 @@ function saveSettings() {
 }
 
 const settings = loadSettings();
+const pollMs = () => settings.sync * 1000;
 const activeProfile = () => settings.profiles.find((p) => p.id === settings.active) || settings.profiles[0];
 const profileName = (profile) => profile.name.trim() || t('defaultProfile');
 // The address in use, readable as settings.server (and saved under that name,
@@ -1089,11 +1098,13 @@ async function httpRequest(method, body) {
   let response;
   let text;
   try {
-    // No Content-Type header on purpose: the body then goes out as text/plain,
-    // which lets reads through without a CORS preflight the Airzone box fails.
-    response = await fetch(`${server}/api/v1/hvac`, {
+    // Reads are a GET with the IDs in the address (?systemid=1&zoneid=0), which
+    // needs no CORS preflight. Changes are a PUT with a JSON body.
+    const read = method === 'GET';
+    const query = read ? `?${new URLSearchParams(Object.entries(body).map(([k, v]) => [k.toLowerCase(), String(v)]))}` : '';
+    response = await fetch(`${server}/api/v1/hvac${query}`, {
       method,
-      body: JSON.stringify(body),
+      body: read ? undefined : JSON.stringify(body),
       cache: 'no-store',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
@@ -1130,7 +1141,7 @@ const demo = {
 
 async function demoRequest(method, body) {
   await new Promise((resolve) => setTimeout(resolve, 150));
-  if (method === 'POST') {
+  if (method === 'GET') {
     return structuredClone('zoneID' in body ? { systems: [{ data: demo.zones }] } : { systems: demo.systems });
   }
   const { systemID, zoneID, ...changes } = body;
@@ -1185,13 +1196,13 @@ function sync() {
       lastSyncStart = Date.now();
       const mine = generation;
       try {
-        const reply = await airzone('POST', { systemID: 0, zoneID: 0 });
+        const reply = await airzone('GET', { systemID: 0, zoneID: 0 });
         const list = [];
         for (const system of reply.systems || []) list.push(...(system.data || []));
         if (!reply.systems && Array.isArray(reply.data)) list.push(...reply.data);
         let systems = null;
         try {
-          const info = await airzone('POST', { systemID: 127 });
+          const info = await airzone('GET', { systemID: 127 });
           systems = info.systems || (info.data ? [].concat(info.data) : []);
         } catch {
           // Older firmware may not answer this; keep what we had.
@@ -1218,7 +1229,7 @@ let pollTimer = 0;
 function schedulePoll() {
   clearTimeout(pollTimer);
   if (document.visibilityState !== 'visible') return;
-  const wait = Math.max(400, POLL_MS - (Date.now() - lastSyncStart));
+  const wait = Math.max(400, pollMs() - (Date.now() - lastSyncStart));
   pollTimer = setTimeout(() => sync().then(schedulePoll), wait);
 }
 function wake() {
@@ -1237,7 +1248,7 @@ function beat(resume = false) {
   const heart = document.getElementById('heart');
   if (!resume) lastBeatAt = Date.now();
   if (!heart) return;
-  heart.style.setProperty('--heart-cycle', `${POLL_MS}ms`);
+  heart.style.setProperty('--heart-cycle', `${pollMs()}ms`);
   heart.style.setProperty('--heart-delay', `${resume ? lastBeatAt - Date.now() : 0}ms`);
   heart.classList.remove('cycle');
   void heart.getBoundingClientRect();
@@ -1693,6 +1704,12 @@ function settingsHtml() {
         <input type="text" id="set-title" maxlength="40" autocomplete="off" placeholder="${escapeHtml(t('appTitle'))}" value="${escapeHtml(settings.title)}">
       </section>
       <section class="card">
+        <span class="field-label">${escapeHtml(t('syncEvery'))}</span>
+        <div class="seg seg-plain" role="group" aria-label="${escapeHtml(t('syncEvery'))}">
+          ${SYNC_CHOICES.map((n) => option('sync-every', n, t('seconds', { n }), settings.sync)).join('')}
+        </div>
+      </section>
+      <section class="card">
         <span class="field-label">${escapeHtml(t('language'))}</span>
         <div class="seg seg-plain" role="group" aria-label="${escapeHtml(t('language'))}">
           ${option('lang', 'en', 'English', settings.lang)}${option('lang', 'zh', '中文', settings.lang)}
@@ -2133,6 +2150,16 @@ document.addEventListener('click', (event) => {
     settings.lang = el.dataset.value;
     saveSettings();
     renderAll(true);
+    return;
+  }
+  if (act === 'sync-every') {
+    const seconds = Number(el.dataset.value);
+    if (!SYNC_CHOICES.includes(seconds) || seconds === settings.sync) return;
+    settings.sync = seconds;
+    saveSettings();
+    renderAll(true);
+    // Re-time the wait already under way to the new interval.
+    schedulePoll();
     return;
   }
   if (act === 'theme') {
