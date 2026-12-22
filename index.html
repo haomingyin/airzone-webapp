@@ -592,6 +592,27 @@
   .auth-fields .field-label { margin-top: 14px; }
   .account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
   .account-text { min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+  /* Whether a profile with login is signed in */
+  .login-badge {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px 4px 7px;
+    border-radius: 999px;
+    background: var(--control);
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .login-badge svg { width: 13px; height: 13px; }
+  .login-badge[data-in="true"] { color: var(--text); }
+  .login-badge[data-in="true"] svg { color: var(--auto); }
+  .profile-row .login-badge { justify-self: start; margin-top: 5px; }
+  .account-bar { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: -6px 0 14px; padding: 0 4px; }
+  .account-user { flex: 1 1 auto; min-width: 0; font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn.small { flex: none; min-height: 40px; margin-left: auto; padding: 0 16px; font-size: 14px; }
   .settings .switch { --accent: var(--auto); }
   .form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 6px; }
   .share-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -787,6 +808,7 @@ const I18N = {
     authInvalid: 'Fill in the Auth0 domain (for example your-tenant.auth0.com), the client ID and the API audience. Scopes are separated by spaces.',
     logIn: 'Log in',
     logOut: 'Log out',
+    logOutConfirm: 'Log out of the profile "{name}"?',
     signedIn: 'Signed in',
     signedInAs: 'Signed in as {user}',
     notSignedIn: 'Not signed in',
@@ -899,6 +921,7 @@ const I18N = {
     authInvalid: '请填写 Auth0 域名（例如 your-tenant.auth0.com）、Client ID 和 API audience。多个 scope 用空格分隔。',
     logIn: '登录',
     logOut: '退出登录',
+    logOutConfirm: '要退出配置“{name}”的登录吗？',
     signedIn: '已登录',
     signedInAs: '已登录：{user}',
     notSignedIn: '未登录',
@@ -1184,6 +1207,7 @@ const ICONS = {
   vacation: '<path d="M4 8.5h16V19H4zM9 8.5V5.5h6v3M4 13h16"/>',
   timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8M9.5 2.5h5"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10 10.5v5.5M14 10.5v5.5"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/>',
   minus: '<path d="M5 12h14"/>',
   plus: '<path d="M5 12h14M12 5v14"/>',
   sliders: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
@@ -1364,6 +1388,20 @@ function clearTokens(profileId) {
   writeAuthStore(store);
 }
 
+// Whether a profile has a login that can still be used: a token that has not
+// run out, or a refresh token to renew it with.
+function signedIn(profile) {
+  const entry = storedTokens(profile);
+  return Boolean(entry && (entry.refresh || entry.expires > Date.now()));
+}
+
+// The badge that says so, for profiles that require login.
+function loginBadge(profile) {
+  if (!profile.auth) return '';
+  const on = signedIn(profile);
+  return `<span class="login-badge" data-in="${on}">${icon('lock')}${escapeHtml(t(on ? 'signedIn' : 'notSignedIn'))}</span>`;
+}
+
 const base64Url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const randomText = () => base64Url(crypto.getRandomValues(new Uint8Array(32)));
 async function pkceChallenge(verifier) {
@@ -1531,6 +1569,7 @@ async function renewTokens(profile, stale) {
 
 // Forgets the login here and ends the Auth0 session, then comes back.
 function logout(profile = activeProfile()) {
+  if (!window.confirm(t('logOutConfirm', { name: profileName(profile) }))) return;
   clearTokens(profile.id);
   reconnect();
   if (!profile.auth) return;
@@ -1952,6 +1991,7 @@ function renderAll(keepTyped = false) {
     <div class="subhead">
       <a class="server-line" href="#settings"><span>${escapeHtml(t('acServer'))}</span><span class="server-value">${escapeHtml(displayServer(settings.server))}</span></a>${picker}
     </div>
+    <div class="account-bar" id="account-bar" hidden></div>
     <div class="banner" id="banner" role="status" hidden></div>
     <main id="app"></main>
     <footer>
@@ -1979,6 +2019,19 @@ function render() {
   // Not in sync: back to an empty grey heart.
   if (connection !== 'ok') document.getElementById('heart').classList.remove('cycle');
   setText(document.getElementById('status-text'), connection === 'ok' ? t(settings.server === 'demo' ? 'demo' : 'live') : connection === 'down' ? t('offline') : t('connecting'));
+
+  // A profile with login says whether it is signed in, and as whom.
+  const profile = activeProfile();
+  const account = document.getElementById('account-bar');
+  const tokens = signedIn(profile) ? storedTokens(profile) : null;
+  const accountHtml = !profile.auth
+    ? ''
+    : `${loginBadge(profile)}${tokens ? `<span class="account-user">${escapeHtml(tokens.user)}</span><button class="btn small" data-act="logout">${escapeHtml(t('logOut'))}</button>` : ''}`;
+  account.hidden = !accountHtml;
+  if (account.dataset.shown !== accountHtml) {
+    account.innerHTML = accountHtml;
+    account.dataset.shown = accountHtml;
+  }
 
   const banner = document.getElementById('banner');
   banner.hidden = !viewOnly;
@@ -2150,7 +2203,7 @@ function settingsHtml() {
   // The one starting profile, untouched, has nothing to delete.
   const untouched = settings.profiles.length === 1 && !profile.name && profile.server === DEFAULT_SERVER && profile.system === 1 && profile.zone === 1 && !profile.auth;
   const auth = profile.auth || { domain: '', clientId: '', audience: '', scope: '' };
-  const tokens = storedTokens(profile);
+  const tokens = signedIn(profile) ? storedTokens(profile) : null;
   const account = !profile.auth
     ? ''
     : `
@@ -2167,7 +2220,7 @@ function settingsHtml() {
           <div class="profile-item">
             <button type="button" class="profile-row" role="radio" data-act="profile" data-id="${escapeHtml(p.id)}" aria-checked="${p.id === settings.active}">
               <span class="radio"></span>
-              <span class="profile-text"><span class="profile-name">${escapeHtml(profileName(p))}</span><span class="profile-address">${escapeHtml(displayServer(p.server))}</span></span>
+              <span class="profile-text"><span class="profile-name">${escapeHtml(profileName(p))}</span><span class="profile-address">${escapeHtml(displayServer(p.server))}</span>${loginBadge(p)}</span>
             </button>
             <button type="button" class="profile-delete" data-act="profile-delete" data-id="${escapeHtml(p.id)}" aria-label="${escapeHtml(t('deleteProfile', { name: profileName(p) }))}"${untouched ? ' disabled' : ''}>${icon('trash')}</button>
           </div>`,

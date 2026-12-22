@@ -132,6 +132,8 @@ How it works:
 3. Every request to the AC server carries `Authorization: Bearer <access token>`. The app renews the token with the refresh token shortly before it expires, and once more if the AC server answers `401`.
 4. **Log out** forgets the tokens and ends the Auth0 session.
 
+A profile with login carries a badge, **Signed in** or **Not signed in**, on its row in Settings and under the profile dropdown on the home page. When it is signed in, the home page also shows who is signed in and a **Log out** button, which asks before logging out.
+
 Tokens are kept in the browser's local storage, per profile. Profiles without login work as before and send no token. Login needs the app to be opened from an `https://` address (or `localhost`), because browsers only offer the hashing PKCE needs there.
 
 ### Auth0 setup
