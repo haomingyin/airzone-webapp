@@ -1,6 +1,6 @@
 # airzone-webapp
 
-**Climate** is a web app for controlling an Airzone air conditioning system from a phone, without the Airzone app or an Apple developer account.
+This is a web app for controlling an Airzone air conditioning system from a phone, without the Airzone app or an Apple developer account.
 
 It is a single static HTML file with no backend of its own. It talks to the [Airzone Local API](https://developers.airzonecloud.com/docs/local-api/) straight from the browser and keeps its settings in the browser's local storage. English and Chinese, light and dark, built for iPhone screens.
 
@@ -77,7 +77,7 @@ Open Settings with the button at the top right.
   - **Host**: the Airzone box or the relay, for example `192.168.50.10`. The host `demo` shows fake rooms without touching any AC.
   - **Port** (optional): empty means 3000, or 443 when HTTPS is on.
   - **Use HTTPS**: for an address behind a certificate.
-- **Title**: the name shown at the top and on the home screen.
+- **Title**: the name shown at the top and on the home screen. Empty shows as "Airzone".
 - **Language**: English or 中文 (also at the bottom of the main page).
 - **Theme**: auto, light or dark.
 
@@ -114,3 +114,5 @@ The app and the relay have no login. If you forward the relay (or the Airzone bo
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
+
+The icon is the Airzone Cloud app logo. Airzone and its logo are trademarks of their owner and are not covered by this license. This project is not affiliated with or endorsed by Airzone.

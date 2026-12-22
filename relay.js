@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Optional relay for the Climate app. It stores nothing.
+// Optional relay for the Airzone web app. It stores nothing.
 //
 // Why it exists: the Airzone webserver only accepts changes by PUT, browsers
 // pre-check ("preflight") a PUT sent to another address, and the Airzone box

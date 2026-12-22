@@ -1,6 +1,6 @@
 {
-  "name": "Climate",
-  "short_name": "Climate",
+  "name": "Airzone",
+  "short_name": "Airzone",
   "description": "Control the air conditioning at home",
   "display": "standalone",
   "background_color": "#f2f2f7",
