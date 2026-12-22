@@ -14,6 +14,7 @@ It is a single static HTML file with no backend of its own. It talks to the [Air
 - **Feedback on every change**: the control you used shows a spinner beside its label while the change is on its way, then a green tick with a ring, or a red cross with a shake if it failed. A failed change goes back to the old value and says why.
 - **Timers**: a 30, 60 or 90 minute timer per room (Airzone's sleep timer; the room turns itself off when it runs out), plus one control that sets it on every room that is on.
 - **Profiles**: named AC server addresses, for example one for home Wi-Fi and one for remote access. The home page has a dropdown at the top right, under the settings button, to switch profile or add another.
+- **Login (optional)**: a profile can require signing in with Auth0. The app then sends the access token to the AC server with every request, for a reverse proxy in front of the AC to check. See [Login with Auth0](#login-with-auth0).
 - **Settings**: profiles, title, sync frequency, language, theme. Saved in the browser only.
 
 ## Files
@@ -80,6 +81,7 @@ Open Settings with the button at the top right.
   - **Port** (optional): empty means 3000, or 443 when HTTPS is on.
   - **Use HTTPS**: for an address behind a certificate.
   - **System ID** and **Zone ID**: what the health check asks the AC for, both 1 unless changed. Every room of that system is shown whichever zone is set. Zone 0 means all zones.
+  - **Require login**: off unless changed. When on, the profile also has an **Auth0 domain**, **Client ID**, **API audience** and **Scopes**, and shows who is signed in with a **Log in** or **Log out** button.
 
   A profile's fields are stored when you press **Save profile**, which can be pressed once a field has changed. The settings below it are saved as soon as you change them.
 - **Title**: the name shown at the top and on the home screen. Empty shows as "Airzone".
@@ -97,11 +99,11 @@ Settings shows a link for the selected profile, with a **Copy** button and a **Q
 http://192.168.50.7:8080/?server=192.168.50.7:8080&name=Home
 ```
 
-A System ID or Zone ID other than 1 is added as `&system=2` or `&zone=3`. Opening it, or scanning the QR code, adds that profile on the phone and switches to it. If a profile with the same address already exists, it is selected instead. A link is applied once per distinct value, so a change made later in Settings is not undone when the same link or home screen icon is opened again.
+A System ID or Zone ID other than 1 is added as `&system=2` or `&zone=3`, and a profile with login adds its login settings (`&auth0=`, `&client=`, `&audience=`, `&scope=`), never a token. Opening it, or scanning the QR code, adds that profile on the phone and switches to it. If a profile with the same address already exists, it is selected instead. A link is applied once per distinct value, so a change made later in Settings is not undone when the same link or home screen icon is opened again.
 
 ### Where settings are kept
 
-Everything is in the browser's local storage, with no expiry date, and nothing is stored on a server. Two limits come from browsers rather than the app:
+Everything is in the browser's local storage, with no expiry date, and nothing is stored on a server. That includes the tokens of a profile with login. Two limits come from browsers rather than the app:
 
 - Storage belongs to the address the app was opened from, so the same app opened from a different address starts with fresh settings. On iPhone, an app added to the Home Screen also keeps its own storage, separate from Safari.
 - Safari can clear a site's storage after seven days without a visit. Apps added to the Home Screen are not affected. A profile's link or QR code is the easy way to set it up again.
@@ -117,7 +119,44 @@ Everything is in the browser's local storage, with no expiry date, and nothing i
 
 ## Remote access
 
-The app and the relay have no login. If you forward the relay (or the Airzone box) to the internet, anyone who finds the address can read and, through the relay, control the AC. A VPN into your home network avoids that.
+Without login, the app and the relay let anyone in. If you forward the relay (or the Airzone box) to the internet as it is, anyone who finds the address can read and, through the relay, control the AC. Either stay inside your network with a VPN, or put a reverse proxy in front that checks a login, as below.
+
+## Login with Auth0
+
+A profile with **Require login** on signs in with Auth0 before it talks to its AC server. The app itself only obtains the token and sends it. The checking is done by your own reverse proxy in front of the Airzone box or the relay, so the proxy is what protects the AC.
+
+How it works:
+
+1. Pressing **Log in** sends the browser to `https://<domain>/authorize` (authorization code flow with PKCE, no client secret).
+2. Auth0 comes back to the app's own address with a one-time code, which the app exchanges at `https://<domain>/oauth/token` for an access token and a refresh token.
+3. Every request to the AC server carries `Authorization: Bearer <access token>`. The app renews the token with the refresh token shortly before it expires, and once more if the AC server answers `401`.
+4. **Log out** forgets the tokens and ends the Auth0 session.
+
+Tokens are kept in the browser's local storage, per profile. Profiles without login work as before and send no token. Login needs the app to be opened from an `https://` address (or `localhost`), because browsers only offer the hashing PKCE needs there.
+
+### Auth0 setup
+
+In the Auth0 application (type **Single Page Application**):
+
+| Setting | Value |
+| --- | --- |
+| Allowed Callback URLs | The app's address exactly as opened, for example `https://airzone.example.com/` |
+| Allowed Logout URLs | The same address |
+| Allowed Web Origins and Allowed Origins (CORS) | The app's origin, for example `https://airzone.example.com` |
+| Refresh Token Rotation | On |
+
+In the Auth0 API whose identifier is the profile's **API audience**: define the scopes the proxy asks for, and turn on **Allow Offline Access**. Without refresh tokens the login only lasts as long as one access token, and the app asks to log in again.
+
+The app always requests `openid email offline_access` plus the profile's **Scopes**. The email is only shown in Settings.
+
+### What the reverse proxy has to do
+
+- Check the token on every `GET` and `PUT` to `/api/v1/hvac`: signature against `https://<domain>/.well-known/jwks.json`, `iss` equal to `https://<domain>/`, `aud` containing the API audience, not expired, and the scopes it requires in the `scope` claim.
+- Answer `401` for a missing, invalid or expired token, and `403` for a valid token without the needed scope. The app shows a different message for each.
+- Answer `OPTIONS` (the browser's preflight) **without** asking for a token, with a 2xx status and `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods: GET, PUT` and `Access-Control-Allow-Headers: Authorization, Content-Type`. The `Authorization` header makes the browser send a preflight before every request, reads included, and a preflight never carries the token.
+- Send `Access-Control-Allow-Origin` on every answer, `401` and `403` included. Without it the browser hides the answer and the app can only say the server can't be reached.
+
+The login was exercised in a desktop browser against a stand-in for Auth0 (sign-in, renewal, a refused token, sign-out). It has not been run against a real Auth0 tenant or on an iPhone.
 
 ## License
 

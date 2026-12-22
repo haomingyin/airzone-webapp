@@ -589,6 +589,9 @@
   .field-grid.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
   .switch-row .field-label { margin: 0; }
+  .auth-fields .field-label { margin-top: 14px; }
+  .account { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .account-text { min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
   .settings .switch { --accent: var(--auto); }
   .form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 6px; }
   .share-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -693,6 +696,9 @@
 const DEFAULT_SERVER = 'http://192.168.50.10:3000';
 const AIRZONE_PORT = '3000';
 const STORAGE_KEY = 'climate.settings';
+// Logins (Auth0 tokens per profile, and a login under way) are kept apart from
+// the settings, also in localStorage only.
+const AUTH_STORAGE_KEY = 'climate.auth';
 // How often the AC is read, in seconds: the choices in Settings and the default.
 const SYNC_CHOICES = [3, 5, 10, 30, 60];
 const DEFAULT_SYNC_SECONDS = 10;
@@ -772,6 +778,25 @@ const I18N = {
     systemId: 'System ID',
     zoneId: 'Zone ID',
     idHint: 'The health check asks the AC for this system and zone on every sync. Every room of the system is shown whichever zone is set.',
+    requireLogin: 'Require login',
+    authDomain: 'Auth0 domain',
+    authClient: 'Client ID',
+    authAudience: 'API audience',
+    authScope: 'Scopes',
+    loginHint: 'With login on, you sign in with Auth0 and the app sends the access token to this AC server with every request. Separate scopes with spaces.',
+    authInvalid: 'Fill in the Auth0 domain (for example your-tenant.auth0.com), the client ID and the API audience. Scopes are separated by spaces.',
+    logIn: 'Log in',
+    logOut: 'Log out',
+    signedIn: 'Signed in',
+    signedInAs: 'Signed in as {user}',
+    notSignedIn: 'Not signed in',
+    loginNeeded: 'Login required',
+    loginNeededDetail: 'The profile "{name}" needs you to log in before it can reach the AC.',
+    loginNeedsHttps: 'Login only works when the app is opened from an https:// address.',
+    loginFailed: 'Login failed: {detail}',
+    errAuthUnreachable: "Can't reach the login service {domain}.",
+    errDenied: 'The AC server did not accept this login. Check the API audience in Settings.',
+    errForbidden: 'You are signed in, but this account is not allowed to do that.',
     idInvalid: 'The system ID must be 1 to 32 and the zone ID 0 to 32.',
     hostHint: 'The Airzone box or a relay. Leave the port empty for 3000, or for 443 with HTTPS. Use the host "demo" to try the app with fake rooms.',
     hostInvalid: 'That host or port does not look right. Example host: 192.168.50.10',
@@ -865,6 +890,25 @@ const I18N = {
     systemId: '系统 ID',
     zoneId: '区域 ID',
     idHint: '每次同步时，健康检查会向空调读取该系统的这个区域。无论填哪个区域，都会显示该系统的所有房间。',
+    requireLogin: '需要登录',
+    authDomain: 'Auth0 域名',
+    authClient: 'Client ID',
+    authAudience: 'API audience',
+    authScope: 'Scopes（权限范围）',
+    loginHint: '开启后，需要先通过 Auth0 登录，应用会在每次请求时把 access token 发送给这个空调服务器。多个 scope 用空格分隔。',
+    authInvalid: '请填写 Auth0 域名（例如 your-tenant.auth0.com）、Client ID 和 API audience。多个 scope 用空格分隔。',
+    logIn: '登录',
+    logOut: '退出登录',
+    signedIn: '已登录',
+    signedInAs: '已登录：{user}',
+    notSignedIn: '未登录',
+    loginNeeded: '需要登录',
+    loginNeededDetail: '配置“{name}”需要先登录才能连接空调。',
+    loginNeedsHttps: '只有通过 https:// 地址打开应用时才能登录。',
+    loginFailed: '登录失败：{detail}',
+    errAuthUnreachable: '无法连接登录服务 {domain}。',
+    errDenied: '空调服务器不接受这次登录。请检查设置中的 API audience。',
+    errForbidden: '已登录，但此账号没有执行该操作的权限。',
     idInvalid: '系统 ID 需为 1 到 32，区域 ID 需为 0 到 32。',
     hostHint: 'Airzone 主机或中继的地址。端口留空时默认为 3000，使用 HTTPS 时默认为 443。主机填“demo”可用模拟房间试用。',
     hostInvalid: '主机或端口不正确。主机示例：192.168.50.10',
@@ -967,7 +1011,7 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 const ADD_PROFILE_OPTION = '+add';
 
 // Everything is kept in localStorage only, with no expiry:
-//   { profiles: [{ id, name, server, system, zone }], active, lang, theme, title, sync, urlServer }
+//   { profiles: [{ id, name, server, system, zone, auth }], active, lang, theme, title, sync, urlServer }
 // A profile is a named AC server address, plus the system and zone the health
 // check asks for (both 1 unless changed). An empty name shows as "Home".
 // A system or zone ID typed in Settings or given in a link: a whole number from
@@ -979,7 +1023,28 @@ function parseId(input, min) {
   const id = Number(text);
   return id >= min && id <= 32 ? id : null;
 }
-const newProfile = (name, server, system = 1, zone = 1) => ({ id: newId(), name, server, system, zone });
+
+// A profile's login settings, or null when it needs no login (or the values
+// are unusable): { domain, clientId, audience, scope }. `scope` holds the
+// scopes the AC server asks for, separated by spaces.
+function parseAuth(input) {
+  if (!input || typeof input !== 'object') return null;
+  const domain = String(input.domain ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  const clientId = String(input.clientId ?? '').trim();
+  const audience = String(input.audience ?? '').trim();
+  const scopes = String(input.scope ?? '').split(/[\s,]+/).filter(Boolean);
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) || domain.length > 100) return null;
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(clientId)) return null;
+  if (!audience || audience.length > 200 || /\s/.test(audience)) return null;
+  if (scopes.some((item) => !/^[\x21\x23-\x5b\x5d-\x7e]+$/.test(item)) || scopes.join(' ').length > 200) return null;
+  return { domain, clientId, audience, scope: [...new Set(scopes)].join(' ') };
+}
+// One text for a profile's login settings: empty without login. Tokens are
+// only used with the settings they were issued for.
+function authKey(auth) {
+  return auth ? [auth.domain, auth.clientId, auth.audience, auth.scope].join('|') : '';
+}
+const newProfile = (name, server, system = 1, zone = 1, auth = null) => ({ id: newId(), name, server, system, zone, auth });
 
 function loadSettings() {
   const result = {
@@ -1003,6 +1068,7 @@ function loadSettings() {
           server,
           system: parseId(item.system, 1) ?? 1,
           zone: parseId(item.zone, 0) ?? 1,
+          auth: parseAuth(item.auth),
         });
       }
     } else if (normalizeServer(stored.server)) {
@@ -1054,20 +1120,24 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
   const name = (params.get('name') || '').trim().slice(0, 30);
   const system = parseId(params.get('system'), 1) ?? 1;
   const zone = parseId(params.get('zone'), 0) ?? 1;
+  const auth = params.get('auth0')
+    ? parseAuth({ domain: params.get('auth0'), clientId: params.get('client'), audience: params.get('audience'), scope: params.get('scope') })
+    : null;
   let token = name ? `${fromLink}|${name}` : fromLink;
   if (system !== 1 || zone !== 1) token += `|${system}.${zone}`;
+  if (auth) token += `|${authKey(auth)}`;
   if (token === settings.urlServer) return;
   const server = normalizeServer(fromLink);
   if (!server) return;
   settings.urlServer = token;
-  let profile = settings.profiles.find((p) => p.server === server && p.system === system && p.zone === zone);
+  let profile = settings.profiles.find((p) => p.server === server && p.system === system && p.zone === zone && authKey(p.auth) === authKey(auth));
   const only = settings.profiles.length === 1 ? settings.profiles[0] : null;
   if (!profile && only && only.server === DEFAULT_SERVER && !only.name) {
     // Nothing has been set up yet: the link configures the starting profile.
-    Object.assign(only, { server, system, zone });
+    Object.assign(only, { server, system, zone, auth });
     profile = only;
   } else if (!profile) {
-    profile = newProfile(name || displayServer(server), server, system, zone);
+    profile = newProfile(name || displayServer(server), server, system, zone, auth);
     settings.profiles.push(profile);
   }
   if (name && !profile.name) profile.name = name;
@@ -1083,7 +1153,11 @@ function shareLink() {
   const address = encodeURIComponent(displayServer(profile.server)).replace(/%3A/gi, ':').replace(/%2F/gi, '/');
   const name = profile.name.trim();
   const ids = `${profile.system !== 1 ? `&system=${profile.system}` : ''}${profile.zone !== 1 ? `&zone=${profile.zone}` : ''}`;
-  return `${location.origin}${location.pathname}?server=${address}${name ? `&name=${encodeURIComponent(name)}` : ''}${ids}`;
+  const auth = profile.auth;
+  const login = auth
+    ? `&auth0=${encodeURIComponent(auth.domain)}&client=${encodeURIComponent(auth.clientId)}&audience=${encodeURIComponent(auth.audience)}${auth.scope ? `&scope=${encodeURIComponent(auth.scope)}` : ''}`
+    : '';
+  return `${location.origin}${location.pathname}?server=${address}${name ? `&name=${encodeURIComponent(name)}` : ''}${ids}${login}`;
 }
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1185,6 +1259,10 @@ function errorText(err) {
   if (err.code === 'badReply') return t('errBadReply', { server });
   if (err.code === 'device') return err.detail;
   if (err.code === 'blocked') return t('viewOnly');
+  if (err.code === 'login') return t('loginNeededDetail', { name: profileName(activeProfile()) });
+  if (err.code === 'authUnreachable') return t('errAuthUnreachable', { domain: err.detail });
+  if (err.code === 'denied') return t('errDenied');
+  if (err.code === 'forbidden') return t('errForbidden');
   return t('errUnreachable', { server });
 }
 
@@ -1197,8 +1275,12 @@ function airzone(method, body) {
   return result;
 }
 
-async function httpRequest(method, body) {
-  const server = settings.server;
+async function httpRequest(method, body, retried = false) {
+  const profile = activeProfile();
+  const server = profile.server;
+  // A profile with login sends its access token. After a 401 the token is
+  // renewed once and the request tried again.
+  const headers = profile.auth ? { Authorization: `Bearer ${await accessToken(profile, retried)}` } : {};
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let response;
@@ -1210,6 +1292,7 @@ async function httpRequest(method, body) {
     const query = read ? `?${new URLSearchParams(Object.entries(body).map(([k, v]) => [k.toLowerCase(), String(v)]))}` : '';
     response = await fetch(`${server}/api/v1/hvac${query}`, {
       method,
+      headers,
       body: read ? undefined : JSON.stringify(body),
       cache: 'no-store',
       credentials: 'omit',
@@ -1224,6 +1307,13 @@ async function httpRequest(method, body) {
   } finally {
     clearTimeout(timer);
   }
+  if (profile.auth && response.status === 401) {
+    // Not with a token that is only just issued: renewing again won't help.
+    const tokens = storedTokens(profile);
+    if (!retried && tokens && Date.now() - tokens.issued > 60000) return httpRequest(method, body, true);
+    throw fail('denied');
+  }
+  if (profile.auth && response.status === 403) throw fail('forbidden');
   let json = null;
   try {
     json = JSON.parse(text);
@@ -1233,6 +1323,218 @@ async function httpRequest(method, body) {
   if (!response.ok) throw fail('device', describeErrors(json && json.errors) || `HTTP ${response.status}`);
   if (!json || typeof json !== 'object') throw fail('badReply');
   return json;
+}
+
+// --------------------------------------------------------------- login ---
+//
+// A profile can require a login with Auth0. The app signs in with the
+// authorization code flow with PKCE: it sends the browser to Auth0, which
+// comes back to this page with a one-time code that is exchanged for tokens.
+// The access token goes to the AC server with every request, and a refresh
+// token renews it, so the login lasts. Everything is kept in localStorage.
+
+function readAuthStore() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || '{}');
+    if (stored && typeof stored === 'object') return { ...stored, tokens: stored.tokens && typeof stored.tokens === 'object' ? stored.tokens : {} };
+  } catch {
+    // Unreadable or blocked storage: no logins.
+  }
+  return { tokens: {} };
+}
+
+function writeAuthStore(store) {
+  try {
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(store));
+  } catch {
+    // Private browsing can refuse storage; a login then can't be kept.
+  }
+}
+
+// The tokens saved for a profile, if they were issued for its current settings.
+function storedTokens(profile) {
+  const entry = readAuthStore().tokens[profile.id];
+  return entry && profile.auth && entry.config === authKey(profile.auth) && typeof entry.access === 'string' ? entry : null;
+}
+
+function clearTokens(profileId) {
+  const store = readAuthStore();
+  if (!(profileId in store.tokens)) return;
+  delete store.tokens[profileId];
+  writeAuthStore(store);
+}
+
+const base64Url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const randomText = () => base64Url(crypto.getRandomValues(new Uint8Array(32)));
+async function pkceChallenge(verifier) {
+  return base64Url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+}
+// Browsers only offer the hashing this needs on https:// pages and localhost.
+const canLogin = () => Boolean(window.crypto && crypto.subtle);
+const appUrl = () => `${location.origin}${location.pathname}`;
+function navigate(url) {
+  location.assign(url);
+}
+
+// Who signed in, read from the ID token for display only.
+function userFromIdToken(idToken) {
+  try {
+    const part = String(idToken).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(part), (c) => c.charCodeAt(0))));
+    return String(claims.email || claims.name || claims.nickname || '').slice(0, 80);
+  } catch {
+    return '';
+  }
+}
+
+function saveTokens(profile, reply, previous) {
+  const store = readAuthStore();
+  store.tokens[profile.id] = {
+    config: authKey(profile.auth),
+    access: reply.access_token,
+    // With refresh token rotation every renewal brings a new refresh token.
+    refresh: typeof reply.refresh_token === 'string' ? reply.refresh_token : (previous && previous.refresh) || '',
+    issued: Date.now(),
+    expires: Date.now() + (Number(reply.expires_in) > 0 ? Number(reply.expires_in) : 3600) * 1000,
+    user: userFromIdToken(reply.id_token) || (previous && previous.user) || '',
+  };
+  writeAuthStore(store);
+}
+
+async function tokenRequest(auth, fields) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let response;
+  let json = null;
+  try {
+    // A form post needs no CORS preflight. The origin of this page has to be
+    // in the Auth0 application's Allowed Web Origins to read the answer.
+    response = await fetch(`https://${auth.domain}/oauth/token`, {
+      method: 'POST',
+      body: new URLSearchParams({ client_id: auth.clientId, ...fields }),
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: controller.signal,
+    });
+    json = await response.json();
+  } catch {
+    if (!response) throw fail('authUnreachable', auth.domain);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!response.ok || !json || typeof json.access_token !== 'string') {
+    throw fail('authRejected', (json && (json.error_description || json.error)) || `HTTP ${response.status}`);
+  }
+  return json;
+}
+
+// Sends the browser to Auth0 to sign in for a profile.
+async function startLogin(profile = activeProfile()) {
+  const auth = profile.auth;
+  if (!auth) return;
+  if (!canLogin()) {
+    toast(t('loginNeedsHttps'));
+    return;
+  }
+  const verifier = randomText();
+  const state = randomText();
+  const store = readAuthStore();
+  store.pending = { state, verifier, profile: profile.id, config: authKey(auth), redirect: appUrl() };
+  writeAuthStore(store);
+  const query = new URLSearchParams({
+    response_type: 'code',
+    client_id: auth.clientId,
+    redirect_uri: appUrl(),
+    audience: auth.audience,
+    // offline_access asks for the refresh token; email is only shown in Settings.
+    scope: [...new Set(['openid', 'email', 'offline_access', ...auth.scope.split(' ').filter(Boolean)])].join(' '),
+    state,
+    code_challenge: await pkceChallenge(verifier),
+    code_challenge_method: 'S256',
+  });
+  navigate(`https://${auth.domain}/authorize?${query}`);
+}
+
+// When Auth0 has sent the browser back here (?code=...&state=...), finishes
+// the login that was started. Runs once, when the page opens.
+async function finishLogin() {
+  const params = new URLSearchParams(location.search);
+  const state = params.get('state');
+  if (!state || !(params.has('code') || params.has('error'))) return;
+  const code = params.get('code');
+  const problem = params.get('error_description') || params.get('error');
+  // Take the one-time values out of the address bar and the history.
+  for (const name of ['code', 'state', 'error', 'error_description']) params.delete(name);
+  const rest = params.toString();
+  history.replaceState(null, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
+  const store = readAuthStore();
+  const pending = store.pending;
+  if (!pending || pending.state !== state) return;
+  delete store.pending;
+  writeAuthStore(store);
+  const profile = settings.profiles.find((p) => p.id === pending.profile);
+  if (!profile || authKey(profile.auth) !== pending.config) return;
+  try {
+    if (!code) throw fail('authRejected', problem);
+    const reply = await tokenRequest(profile.auth, { grant_type: 'authorization_code', code, code_verifier: pending.verifier, redirect_uri: pending.redirect });
+    saveTokens(profile, reply);
+  } catch (err) {
+    toast(err.code === 'authUnreachable' ? errorText(err) : t('loginFailed', { detail: err.detail || '' }));
+    return;
+  }
+  if (settings.active !== profile.id) {
+    settings.active = profile.id;
+    saveSettings();
+  }
+  reconnect();
+  renderAll();
+}
+
+// The access token to send for a profile, renewed first when it is about to
+// expire (or when `renew` says the AC server just refused it). Throws 'login'
+// when the user has to sign in again.
+const renewals = new Map();
+async function accessToken(profile, renew = false) {
+  const entry = storedTokens(profile);
+  if (!entry) throw fail('login');
+  if (!renew && entry.expires - 60000 > Date.now()) return entry.access;
+  if (!renewals.has(profile.id)) {
+    renewals.set(profile.id, renewTokens(profile, entry.access).finally(() => renewals.delete(profile.id)));
+  }
+  return renewals.get(profile.id);
+}
+
+async function renewTokens(profile, stale) {
+  const run = async () => {
+    // Another tab may have renewed it in the meantime. A refresh token works
+    // only once, so never spend the same one twice.
+    const entry = storedTokens(profile);
+    if (!entry) throw fail('login');
+    if (entry.access !== stale && entry.expires - 60000 > Date.now()) return entry.access;
+    if (!entry.refresh) {
+      clearTokens(profile.id);
+      throw fail('login');
+    }
+    try {
+      const reply = await tokenRequest(profile.auth, { grant_type: 'refresh_token', refresh_token: entry.refresh });
+      saveTokens(profile, reply, entry);
+      return reply.access_token;
+    } catch (err) {
+      if (err.code !== 'authRejected') throw err;
+      clearTokens(profile.id);
+      throw fail('login');
+    }
+  };
+  return navigator.locks ? navigator.locks.request(`airzone-login-${profile.id}`, run) : run();
+}
+
+// Forgets the login here and ends the Auth0 session, then comes back.
+function logout(profile = activeProfile()) {
+  clearTokens(profile.id);
+  reconnect();
+  if (!profile.auth) return;
+  navigate(`https://${profile.auth.domain}/v2/logout?${new URLSearchParams({ client_id: profile.auth.clientId, returnTo: appUrl() })}`);
 }
 
 // Fake rooms for the address "demo". Nothing leaves the browser.
@@ -1337,6 +1639,9 @@ function sync() {
         if (mine !== generation) continue;
         loadError = { code: err.code || 'unreachable', detail: err.detail || '' };
         connection = 'down';
+        // Signed out or not allowed in: say so instead of showing the last
+        // known rooms.
+        if (['login', 'denied', 'forbidden'].includes(err.code)) zones = null;
       }
       render();
     } while (syncAgain);
@@ -1683,8 +1988,11 @@ function render() {
   const summary = document.getElementById('summary');
   if (zones === null || zones.length === 0) {
     builtSignature = '';
-    setText(summary, zones === null ? (loadError ? t('notConnected') : t('connecting')) : t('noRooms'));
-    const html = loadError
+    const login = loadError && loadError.code === 'login';
+    setText(summary, zones === null ? (login ? t('loginNeeded') : loadError ? t('notConnected') : t('connecting')) : t('noRooms'));
+    const html = login
+      ? `<div class="notice"><strong>${escapeHtml(t('loginNeeded'))}</strong>${escapeHtml(canLogin() ? errorText(loadError) : t('loginNeedsHttps'))}${canLogin() ? `<br><button class="btn primary" data-act="login">${escapeHtml(t('logIn'))}</button>` : ''}</div>`
+      : loadError
       ? `<div class="notice"><strong>${escapeHtml(t('cantRead'))}</strong>${escapeHtml(errorText(loadError))}<br><button class="btn primary" data-act="sync">${escapeHtml(t('tryAgain'))}</button></div>`
       : zones === null
         ? `<div class="notice">${escapeHtml(t('reading'))}</div>`
@@ -1840,7 +2148,19 @@ function settingsHtml() {
   const profile = activeProfile();
   const parts = serverParts(profile.server);
   // The one starting profile, untouched, has nothing to delete.
-  const untouched = settings.profiles.length === 1 && !profile.name && profile.server === DEFAULT_SERVER && profile.system === 1 && profile.zone === 1;
+  const untouched = settings.profiles.length === 1 && !profile.name && profile.server === DEFAULT_SERVER && profile.system === 1 && profile.zone === 1 && !profile.auth;
+  const auth = profile.auth || { domain: '', clientId: '', audience: '', scope: '' };
+  const tokens = storedTokens(profile);
+  const account = !profile.auth
+    ? ''
+    : `
+        <div class="account">
+          <span class="account-text">${escapeHtml(tokens ? (tokens.user ? t('signedInAs', { user: tokens.user }) : t('signedIn')) : t('notSignedIn'))}</span>
+          <button type="button" class="btn" data-act="${tokens ? 'logout' : 'login'}">${escapeHtml(t(tokens ? 'logOut' : 'logIn'))}</button>
+        </div>`;
+  const text = (id, label, value, placeholder, extra = '') => `
+            <label class="field-label" for="${id}">${escapeHtml(t(label))}</label>
+            <input type="text" class="mono" id="${id}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(value)}"${extra}>`;
   const rows = settings.profiles
     .map(
       (p) => `
@@ -1894,13 +2214,20 @@ function settingsHtml() {
               <input type="text" class="mono" id="set-zone" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" enterkeyhint="done" placeholder="1" value="${profile.zone}">
             </div>
           </div>
+          <div class="switch-row">
+            <span class="field-label" id="login-label">${escapeHtml(t('requireLogin'))}</span>
+            <button type="button" class="switch" role="switch" id="set-login" data-act="login-switch" aria-checked="${Boolean(profile.auth)}" aria-labelledby="login-label"><span class="switch-track"></span></button>
+          </div>
+          <div class="auth-fields" id="auth-fields"${profile.auth ? '' : ' hidden'}>${text('set-auth-domain', 'authDomain', auth.domain, 'your-tenant.auth0.com', ' inputmode="url"')}${text('set-auth-client', 'authClient', auth.clientId, '')}${text('set-auth-audience', 'authAudience', auth.audience, 'https://ac.example.com/api', ' inputmode="url"')}${text('set-auth-scope', 'authScope', auth.scope, 'read:hvac write:hvac')}
+            <p class="hint">${escapeHtml(t('loginHint'))}</p>
+          </div>
           <p class="field-error" id="server-error" role="alert"></p>
           <div class="form-actions">
             <button type="submit" class="btn primary" id="save-profile" disabled>${escapeHtml(t('saveProfile'))}</button>
           </div>
           <p class="hint">${escapeHtml(t('hostHint'))}</p>
           <p class="hint">${escapeHtml(t('idHint'))}</p>
-        </form>
+        </form>${account}
         <div class="divider"></div>
         <span class="field-label">${escapeHtml(t('shareLink'))}</span>
         <div class="link-text" id="share-link">${escapeHtml(shareLink())}</div>
@@ -1985,6 +2312,7 @@ function deleteProfile(id) {
   if (!window.confirm(t(last ? 'deleteLastConfirm' : 'deleteConfirm', { name: profileName(profile) }))) return;
   const wasActive = profile.id === settings.active;
   settings.profiles = settings.profiles.filter((p) => p !== profile);
+  clearTokens(profile.id);
   // There is always one profile: deleting the last starts over with the default.
   if (!settings.profiles.length) settings.profiles.push(newProfile('', DEFAULT_SERVER));
   if (wasActive) settings.active = settings.profiles[0].id;
@@ -2005,6 +2333,11 @@ function readProfileForm() {
     https: document.getElementById('set-https').getAttribute('aria-checked') === 'true',
     system: document.getElementById('set-system').value,
     zone: document.getElementById('set-zone').value,
+    login: document.getElementById('set-login').getAttribute('aria-checked') === 'true',
+    domain: document.getElementById('set-auth-domain').value,
+    clientId: document.getElementById('set-auth-client').value,
+    audience: document.getElementById('set-auth-audience').value,
+    scope: document.getElementById('set-auth-scope').value,
   };
 }
 
@@ -2015,11 +2348,23 @@ function writeProfileForm(form) {
   setHttpsSwitch(form.https);
   document.getElementById('set-system').value = form.system;
   document.getElementById('set-zone').value = form.zone;
+  document.getElementById('set-auth-domain').value = form.domain;
+  document.getElementById('set-auth-client').value = form.clientId;
+  document.getElementById('set-auth-audience').value = form.audience;
+  document.getElementById('set-auth-scope').value = form.scope;
+  setLoginSwitch(form.login);
 }
 
 function setHttpsSwitch(on) {
   document.getElementById('set-https').setAttribute('aria-checked', String(on));
   document.getElementById('set-port').placeholder = on ? '443' : AIRZONE_PORT;
+  updateSaveButton();
+}
+
+// The login fields are shown only while "Require login" is on.
+function setLoginSwitch(on) {
+  document.getElementById('set-login').setAttribute('aria-checked', String(on));
+  document.getElementById('auth-fields').hidden = !on;
   updateSaveButton();
 }
 
@@ -2029,8 +2374,11 @@ function updateSaveButton() {
   if (!button) return;
   const profile = activeProfile();
   const parts = serverParts(profile.server);
-  const saved = { name: profile.name, host: parts.host, port: parts.port, https: parts.https, system: String(profile.system), zone: String(profile.zone) };
+  const auth = profile.auth || { domain: '', clientId: '', audience: '', scope: '' };
+  const saved = { name: profile.name, host: parts.host, port: parts.port, https: parts.https, system: String(profile.system), zone: String(profile.zone), login: Boolean(profile.auth), ...auth };
   const form = readProfileForm();
+  // With login off, whatever is left in its fields doesn't count.
+  if (!form.login) Object.assign(form, { domain: '', clientId: '', audience: '', scope: '' });
   button.disabled = Object.keys(saved).every((key) => (typeof form[key] === 'string' ? form[key].trim() : form[key]) === saved[key]);
 }
 
@@ -2047,11 +2395,19 @@ function saveProfileFromForm() {
     document.getElementById('server-error').textContent = t('idInvalid');
     return;
   }
+  const auth = form.login ? parseAuth(form) : null;
+  if (form.login && !auth) {
+    document.getElementById('server-error').textContent = t('authInvalid');
+    return;
+  }
   const profile = activeProfile();
-  const moved = profile.server !== server || profile.system !== system || profile.zone !== zone;
+  const relogin = authKey(profile.auth) !== authKey(auth);
+  const moved = profile.server !== server || profile.system !== system || profile.zone !== zone || relogin;
   profile.name = form.name.trim().slice(0, 30);
-  Object.assign(profile, { server, system, zone });
+  Object.assign(profile, { server, system, zone, auth });
   saveSettings();
+  // A login belongs to the login settings it was made with.
+  if (relogin) clearTokens(profile.id);
   if (moved) reconnect();
   renderAll();
   if (moved) sync();
@@ -2421,6 +2777,18 @@ document.addEventListener('click', (event) => {
     setHttpsSwitch(el.getAttribute('aria-checked') !== 'true');
     return;
   }
+  if (act === 'login-switch') {
+    setLoginSwitch(el.getAttribute('aria-checked') !== 'true');
+    return;
+  }
+  if (act === 'login') {
+    startLogin();
+    return;
+  }
+  if (act === 'logout') {
+    logout();
+    return;
+  }
   if (act === 'qr') {
     toggleQr(el);
     return;
@@ -2532,7 +2900,8 @@ window.addEventListener('online', wake);
 
 applyTheme();
 renderAll();
-wake();
+// A login coming back from Auth0 is finished before the first read.
+finishLogin().then(wake);
 </script>
 </body>
 </html>
