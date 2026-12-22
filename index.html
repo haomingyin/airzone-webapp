@@ -435,6 +435,7 @@
   .btn:active { background: var(--control-press); }
   .btn.primary { background: var(--cool); color: var(--on-accent); }
   .btn.primary:active { opacity: 0.8; }
+  .btn:disabled { opacity: 0.4; cursor: default; }
   .btn.text { min-height: 44px; padding: 0 4px; background: none; color: var(--cool); font-weight: 500; white-space: normal; text-align: left; }
 
   footer {
@@ -539,6 +540,7 @@
   .seg-row { grid-auto-flow: column; grid-auto-columns: 1fr; }
   .seg-row .opt { min-height: 48px; font-size: 15px; }
   .seg-row .opt[data-value="0"] { --accent: var(--stop); }
+  .seg-speed .opt[data-value] { --accent: var(--scene); }
   .timer {
     display: flex;
     flex-wrap: wrap;
@@ -588,7 +590,7 @@
   .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
   .switch-row .field-label { margin: 0; }
   .settings .switch { --accent: var(--auto); }
-  .form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
+  .form-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 6px; }
   .share-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .qr { margin-top: 14px; text-align: center; }
   .qr img { display: inline-block; width: min(260px, 100%); height: auto; border: 1px solid var(--line); border-radius: 12px; }
@@ -719,6 +721,9 @@ const I18N = {
     notConnected: 'Not connected',
     userMode: 'User mode',
     acMode: 'AC mode',
+    fanSpeed: 'Fan speed',
+    fanSpeeds: { 0: 'Auto', 1: 'Low', 2: 'Medium', 3: 'High' },
+    fanSpeedN: 'Speed {n}',
     system: 'System {n}',
     modes: { 1: 'Stop', 2: 'Cool', 3: 'Heat', 4: 'Fan', 5: 'Dry', 6: 'Aux heat', 7: 'Auto' },
     userModes: { 0: 'Stop', 1: 'Comfort', 2: 'Away', 3: 'Night', 4: 'Eco', 5: 'Vacation' },
@@ -749,7 +754,8 @@ const I18N = {
     viewOnlyTitle: 'View only',
     viewOnly: 'This address can be read, but the browser blocked the change. The Airzone box does not accept changes from web pages directly; set the AC server address to a relay to control the AC.',
     title: 'Title',
-    save: 'Save',
+    saveProfile: 'Save profile',
+    autoSaved: 'The settings below are saved as soon as you change them.',
     saved: 'Saved',
     defaultProfile: 'Home',
     profile: 'Profile',
@@ -808,6 +814,9 @@ const I18N = {
     notConnected: '未连接',
     userMode: '用户模式',
     acMode: '空调模式',
+    fanSpeed: '风速',
+    fanSpeeds: { 0: '自动', 1: '低', 2: '中', 3: '高' },
+    fanSpeedN: '{n} 档',
     system: '系统 {n}',
     modes: { 1: '停止', 2: '制冷', 3: '制热', 4: '送风', 5: '除湿', 6: '辅助加热', 7: '自动' },
     userModes: { 0: '停止', 1: '舒适', 2: '外出', 3: '夜间', 4: '节能', 5: '度假' },
@@ -838,7 +847,8 @@ const I18N = {
     viewOnlyTitle: '仅可查看',
     viewOnly: '此地址可以读取，但浏览器拦截了更改。Airzone 主机不接受网页直接发出的更改；要控制空调，请把空调服务器地址设为中继。',
     title: '标题',
-    save: '保存',
+    saveProfile: '保存配置',
+    autoSaved: '以下设置在更改后会立即保存。',
     saved: '已保存',
     defaultProfile: '家',
     profile: '配置',
@@ -1229,7 +1239,7 @@ async function httpRequest(method, body) {
 const demo = {
   systems: [{ systemID: 1, user_mode: 4, errors: [] }],
   zones: [
-    { systemID: 1, zoneID: 1, name: 'Living room', on: 0, double_sp: 1, coolsetpoint: 25, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 25, roomTemp: 26.2, temp_step: 0.5, modes: [7, 2, 3, 5], mode: 2, humidity: 48, units: 0, sleep: 0, errors: [], air_demand: 0, cold_demand: 0, heat_demand: 0, master_zoneID: 1 },
+    { systemID: 1, zoneID: 1, name: 'Living room', on: 0, double_sp: 1, coolsetpoint: 25, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 25, roomTemp: 26.2, temp_step: 0.5, modes: [7, 2, 3, 5], mode: 2, speed_values: [1, 2, 3], speeds: 3, speed_type: 1, speed: 1, humidity: 48, units: 0, sleep: 0, errors: [], air_demand: 0, cold_demand: 0, heat_demand: 0, master_zoneID: 1 },
     { systemID: 1, zoneID: 2, name: 'Bedroom', on: 0, double_sp: 1, coolsetpoint: 24, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 24, roomTemp: 25.5, temp_step: 1, mode: 2, humidity: 55, units: 0, sleep: 0, errors: [], air_demand: 0, cold_demand: 0, heat_demand: 0, master_zoneID: 1 },
     { systemID: 1, zoneID: 3, name: 'Office', on: 1, double_sp: 1, coolsetpoint: 24, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 24, roomTemp: 24.5, temp_step: 1, mode: 2, humidity: 53, units: 0, sleep: 0, errors: [], air_demand: 1, cold_demand: 1, heat_demand: 0, master_zoneID: 1 },
   ],
@@ -1258,6 +1268,10 @@ async function demoRequest(method, body) {
     if (!zone) throw fail('device', 'zoneid not available');
     if ('on' in changes) zone.on = changes.on;
     if ('sleep' in changes) zone.sleep = changes.sleep;
+    if ('speed' in changes && Array.isArray(zone.speed_values)) {
+      if (!zone.speed_values.includes(changes.speed)) return { data: [{ ...body, speed: zone.speed }], errors: [{ systemID, zoneID, speed: 'Speed value not available.' }] };
+      zone.speed = changes.speed;
+    }
     if (zone.on !== 1) zone.sleep = 0;
     if ('mode' in changes) for (const z of demo.zones) if (z.systemID === systemID) z.mode = changes.mode;
     if ('coolsetpoint' in changes) zone.coolsetpoint = changes.coolsetpoint;
@@ -1503,13 +1517,20 @@ function formatTemp(value, decimals) {
 }
 
 // Which target temperatures a room shows, depending on the mode.
+const HEATING_MODES = [3, 6];
+
+// Which target temperatures a room shows, depending on the mode.
 function targetsFor(zone) {
   if (zone.mode === 1 || zone.mode === 4) return [];
-  if (zone.mode === 7 && zone.double_sp === 1 && typeof zone.coolsetpoint === 'number' && typeof zone.heatsetpoint === 'number') {
-    return [
-      { field: 'coolsetpoint', label: 'coolTo', min: zone.coolmintemp, max: zone.coolmaxtemp },
-      { field: 'heatsetpoint', label: 'heatTo', min: zone.heatmintemp, max: zone.heatmaxtemp },
-    ];
+  // A system with double setpoints keeps one target for cooling and one for
+  // heating. Those are the ones to show and to change: on such a system
+  // `setpoint` can read as some other value, and writing it can land on the
+  // target of the other mode.
+  if (zone.double_sp === 1 && typeof zone.coolsetpoint === 'number' && typeof zone.heatsetpoint === 'number') {
+    const cool = { field: 'coolsetpoint', min: zone.coolmintemp, max: zone.coolmaxtemp };
+    const heat = { field: 'heatsetpoint', min: zone.heatmintemp, max: zone.heatmaxtemp };
+    if (zone.mode === 7) return [{ ...cool, label: 'coolTo', paired: true }, { ...heat, label: 'heatTo', paired: true }];
+    return [{ ...(HEATING_MODES.includes(zone.mode) ? heat : cool), label: 'target' }];
   }
   if (typeof zone.setpoint !== 'number') return [];
   return [{ field: 'setpoint', label: 'target', min: zone.minTemp, max: zone.maxTemp }];
@@ -1519,8 +1540,8 @@ function limits(zone, target) {
   let min = typeof target.min === 'number' ? target.min : -Infinity;
   let max = typeof target.max === 'number' ? target.max : Infinity;
   // In Auto the cooling target can't go below the heating target.
-  if (target.field === 'coolsetpoint') min = Math.max(min, zone.heatsetpoint);
-  if (target.field === 'heatsetpoint') max = Math.min(max, zone.coolsetpoint);
+  if (target.paired && target.field === 'coolsetpoint') min = Math.max(min, zone.heatsetpoint);
+  if (target.paired && target.field === 'heatsetpoint') max = Math.min(max, zone.coolsetpoint);
   return { min, max };
 }
 
@@ -1548,6 +1569,10 @@ const zoneTarget = (zone) => ({ key: zoneKey(zone), ids: { systemID: zone.system
 const TIMER_VALUES = [0, 30, 60, 90];
 const timerLabel = (minutes) => (minutes === 0 ? t('timerOff') : t('timerMin', { n: minutes }));
 
+// Fan speed: 0 Auto, 1 Low, 2 Medium, 3 High. Some units have more steps.
+const speedLabel = (speed) => (speed >= 0 && speed <= 3 ? t(`fanSpeeds.${speed}`) : t('fanSpeedN', { n: speed }));
+const hasSpeeds = (zone) => typeof zone.speed === 'number' && Array.isArray(zone.speed_values) && zone.speed_values.length > 1;
+
 function groupSystems() {
   const systems = new Map();
   for (const raw of zones || []) {
@@ -1562,6 +1587,9 @@ function groupSystems() {
       members.find((z) => z.zoneID === z.master_zoneID) ||
       members[0];
     const available = Array.isArray(master.modes) && master.modes.length ? master.modes : [master.mode];
+    // The fan speed is set through the zone that lists the speeds on offer,
+    // normally the master zone.
+    const fan = hasSpeeds(master) ? master : members.find(hasSpeeds) || null;
     const rawInfo = systemInfo.find((s) => s.systemID === id) || { systemID: id };
     const info = withOptimistic(String(id), rawInfo);
     return {
@@ -1569,6 +1597,8 @@ function groupSystems() {
       zones: members,
       master,
       modes: MODE_ORDER.filter((code) => available.includes(code)),
+      fan,
+      speeds: fan ? [...new Set(fan.speed_values.filter(Number.isInteger))].sort((a, b) => a - b) : [],
       info,
       hasUserMode: typeof info.user_mode === 'number',
       hasTimer: members.some((z) => typeof z.sleep === 'number'),
@@ -1589,6 +1619,7 @@ function renderAll(keepTyped = false) {
     const typed = keepTyped && document.getElementById('set-host') ? readProfileForm() : null;
     page.innerHTML = settingsHtml();
     if (typed) writeProfileForm(typed);
+    updateSaveButton();
     return;
   }
   // A native dropdown to switch profile (the phone shows its own picker), with
@@ -1664,7 +1695,7 @@ function render() {
 
   const systems = groupSystems();
   const signature = systems
-    .map((s) => `${s.id}/${s.hasUserMode}/${s.hasTimer}/${s.modes.join('.')}/${s.zones.map((z) => `${z.zoneID}=${z.name}=${typeof z.sleep}=${targetsFor(z).map((x) => x.field).join('+')}`).join(',')}`)
+    .map((s) => `${s.id}/${s.hasUserMode}/${s.hasTimer}/${s.modes.join('.')}/${s.fan ? s.fan.zoneID : ''}:${s.speeds.join('.')}/${s.zones.map((z) => `${z.zoneID}=${z.name}=${typeof z.sleep}=${targetsFor(z).map((x) => x.field).join('+')}`).join(',')}`)
     .join('|');
   if (signature !== builtSignature) {
     app.innerHTML = systems.map((s) => systemHtml(s, systems.length > 1)).join('');
@@ -1688,6 +1719,9 @@ function systemHtml(system, labelled) {
     .map(
       (code) => `<button class="opt" data-act="mode" data-system="${system.id}" data-code="${code}" data-mode="${modeKey(code)}" aria-pressed="false">${icon(modeKey(code))}<span>${escapeHtml(modeLabel(code))}</span></button>`,
     )
+    .join('');
+  const speeds = system.speeds
+    .map((speed) => `<button class="opt" data-act="speed" data-system="${system.id}" data-value="${speed}" aria-pressed="false">${escapeHtml(speedLabel(speed))}</button>`)
     .join('');
   const timerOptions = (act, attribute) =>
     TIMER_VALUES.map((minutes) => `<button class="opt" data-act="${act}" ${attribute} data-value="${minutes}" aria-pressed="false">${escapeHtml(timerLabel(minutes))}</button>`).join('');
@@ -1744,6 +1778,7 @@ function systemHtml(system, labelled) {
       <div class="controls">
         ${system.hasUserMode ? `<div class="control" data-control="user-mode"><h2 class="section-label">${escapeHtml(t('userMode'))}<span class="fb" aria-hidden="true"></span></h2><div class="seg seg-user" role="group" aria-label="${escapeHtml(t('userMode'))}">${userModes}</div></div>` : ''}
         <div class="control" data-control="mode"><h2 class="section-label">${escapeHtml(t('acMode'))}<span class="fb" aria-hidden="true"></span></h2><div class="seg seg-mode" role="group" aria-label="${escapeHtml(t('acMode'))}">${modes}</div></div>
+        ${system.fan ? `<div class="control" data-control="speed"><h2 class="section-label">${escapeHtml(t('fanSpeed'))}<span class="fb" aria-hidden="true"></span></h2><div class="seg seg-row seg-speed" role="group" aria-label="${escapeHtml(t('fanSpeed'))}">${speeds}</div></div>` : ''}
         ${system.hasTimer ? `<div class="control" data-control="sleep-all"><h2 class="section-label">${escapeHtml(t('timerAll'))}<span class="fb" aria-hidden="true"></span></h2><div class="seg seg-row" role="group" aria-label="${escapeHtml(t('timerAll'))}">${timerOptions('sleep-all', `data-system="${system.id}"`)}</div></div>` : ''}
       </div>
       <p class="alert system-alert" role="alert"></p>
@@ -1759,6 +1794,9 @@ function updateSystem(system) {
   }
   for (const button of section.querySelectorAll('[data-act="mode"]')) {
     button.setAttribute('aria-pressed', String(Number(button.dataset.code) === system.master.mode));
+  }
+  for (const button of section.querySelectorAll('[data-act="speed"]')) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.value) === system.fan.speed));
   }
   setText(section.querySelector('.system-alert'), alertText(system.info));
   // The all-rooms timer shows a value only when every room that is on agrees.
@@ -1857,11 +1895,11 @@ function settingsHtml() {
             </div>
           </div>
           <p class="field-error" id="server-error" role="alert"></p>
+          <div class="form-actions">
+            <button type="submit" class="btn primary" id="save-profile" disabled>${escapeHtml(t('saveProfile'))}</button>
+          </div>
           <p class="hint">${escapeHtml(t('hostHint'))}</p>
           <p class="hint">${escapeHtml(t('idHint'))}</p>
-          <div class="form-actions">
-            <button type="submit" class="btn primary">${escapeHtml(t('save'))}</button>
-          </div>
         </form>
         <div class="divider"></div>
         <span class="field-label">${escapeHtml(t('shareLink'))}</span>
@@ -1873,6 +1911,7 @@ function settingsHtml() {
         <div class="qr" id="qr" hidden></div>
         <p class="hint">${escapeHtml(t('shareHint'))}</p>
       </section>
+      <p class="hint center">${escapeHtml(t('autoSaved'))}</p>
       <section class="card">
         <label class="field-label" for="set-title">${escapeHtml(t('title'))}</label>
         <input type="text" id="set-title" maxlength="40" autocomplete="off" placeholder="${escapeHtml(t('appTitle'))}" value="${escapeHtml(settings.title)}">
@@ -1981,6 +2020,18 @@ function writeProfileForm(form) {
 function setHttpsSwitch(on) {
   document.getElementById('set-https').setAttribute('aria-checked', String(on));
   document.getElementById('set-port').placeholder = on ? '443' : AIRZONE_PORT;
+  updateSaveButton();
+}
+
+// "Save profile" can be pressed only while a field differs from what is saved.
+function updateSaveButton() {
+  const button = document.getElementById('save-profile');
+  if (!button) return;
+  const profile = activeProfile();
+  const parts = serverParts(profile.server);
+  const saved = { name: profile.name, host: parts.host, port: parts.port, https: parts.https, system: String(profile.system), zone: String(profile.zone) };
+  const form = readProfileForm();
+  button.disabled = Object.keys(saved).every((key) => (typeof form[key] === 'string' ? form[key].trim() : form[key]) === saved[key]);
 }
 
 function saveProfileFromForm() {
@@ -2384,9 +2435,15 @@ document.addEventListener('click', (event) => {
   const controlAnchor = (system, name) => `.system[data-system="${system.id}"] .control[data-control="${name}"]`;
   const zoneAnchor = (zone, part) => `.zone[data-key="${zoneKey(zone)}"] ${part}`;
 
-  if (act === 'mode' || act === 'user-mode' || act === 'sleep-all') {
+  if (act === 'mode' || act === 'user-mode' || act === 'sleep-all' || act === 'speed') {
     const system = systems.find((s) => String(s.id) === el.dataset.system);
     if (!system) return;
+    if (act === 'speed') {
+      const speed = Number(el.dataset.value);
+      if (!system.fan || system.fan.speed === speed) return;
+      change({ ...zoneTarget(system.fan), name: t('fanSpeed') }, { speed }, 0, [controlAnchor(system, 'speed')]);
+      return;
+    }
     if (act === 'sleep-all') {
       // The Airzone has no system-wide timer, so set it on each room that is on.
       const minutes = Number(el.dataset.value);
@@ -2456,8 +2513,9 @@ document.addEventListener('input', (event) => {
     saveSettings();
     document.title = appTitle();
     document.getElementById('meta-app-title').content = appTitle();
-  } else if (event.target.id === 'set-host' || event.target.id === 'set-port') {
+  } else if (event.target.closest('#server-form')) {
     document.getElementById('server-error').textContent = '';
+    updateSaveButton();
   }
 });
 
