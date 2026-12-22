@@ -1,0 +1,1591 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Climate</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Climate" id="meta-app-title">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f2f7" id="meta-theme-color">
+<meta name="format-detection" content="telephone=no">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script>
+  // Apply the saved theme before the first paint.
+  (function () {
+    try {
+      var saved = JSON.parse(localStorage.getItem('climate.settings') || '{}');
+      if (saved.theme === 'light' || saved.theme === 'dark') document.documentElement.dataset.theme = saved.theme;
+    } catch (e) {}
+  })();
+</script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f2f2f7;
+    --card: #ffffff;
+    --raised: #ffffff;
+    --text: #111114;
+    --muted: #6a6a74;
+    --line: rgba(60, 60, 67, 0.16);
+    --control: rgba(118, 118, 128, 0.14);
+    --control-press: rgba(118, 118, 128, 0.28);
+    --on-accent: #ffffff;
+    --cool: #0a7cf0;
+    --heat: #e8660c;
+    --dry: #0c9c8f;
+    --auto: #24a148;
+    --fan: #6f6f7a;
+    --stop: #6f6f7a;
+    --scene: #5856d6;
+    --danger: #d92d20;
+    --ok: #e0245e;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 6px 20px rgba(0, 0, 0, 0.04);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #000000;
+    --card: #1c1c1e;
+    --raised: #5b5b60;
+    --text: #f5f5f7;
+    --muted: #9c9ca6;
+    --line: rgba(130, 130, 140, 0.32);
+    --control: rgba(118, 118, 128, 0.28);
+    --control-press: rgba(118, 118, 128, 0.46);
+    --on-accent: #000000;
+    --cool: #3d9bff;
+    --heat: #ff8a3d;
+    --dry: #2cc7b8;
+    --auto: #3ccb63;
+    --fan: #a0a0aa;
+    --stop: #a0a0aa;
+    --scene: #8e8cff;
+    --danger: #ff6257;
+    --ok: #ff4f7b;
+    --shadow: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme="auto"] {
+      color-scheme: dark;
+      --bg: #000000;
+      --card: #1c1c1e;
+      --raised: #5b5b60;
+      --text: #f5f5f7;
+      --muted: #9c9ca6;
+      --line: rgba(130, 130, 140, 0.32);
+      --control: rgba(118, 118, 128, 0.28);
+      --control-press: rgba(118, 118, 128, 0.46);
+      --on-accent: #000000;
+      --cool: #3d9bff;
+      --heat: #ff8a3d;
+      --dry: #2cc7b8;
+      --auto: #3ccb63;
+      --fan: #a0a0aa;
+      --stop: #a0a0aa;
+      --scene: #8e8cff;
+      --danger: #ff6257;
+      --ok: #ff4f7b;
+      --shadow: none;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    background: var(--bg);
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Segoe UI", Roboto, "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+  button, input {
+    font: inherit;
+    color: inherit;
+    margin: 0;
+  }
+  button {
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  a { color: inherit; text-decoration: none; touch-action: manipulation; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--cool); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .page {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding:
+      max(18px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      calc(24px + env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+  }
+
+  /* Header */
+  .top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 4px 0;
+  }
+  .top-text { min-width: 0; }
+  h1 {
+    margin: 0;
+    font-size: 34px;
+    line-height: 1.12;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  .summary { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+  .top-actions { flex: none; display: flex; align-items: center; gap: 8px; }
+
+  .status {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 0 14px 0 12px;
+    border-radius: 22px;
+    background: var(--control);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .status:active, .icon-btn:active { background: var(--control-press); }
+  /* Sync heart: a grey heart that fills with red until the next sync is due,
+     then beats once when that sync succeeds and starts again from empty. */
+  .heart { position: relative; flex: none; width: 22px; height: 22px; transform-origin: 50% 60%; }
+  .heart svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: currentColor; }
+  .heart-empty { color: var(--muted); opacity: 0.4; }
+  .heart-full { color: var(--ok); clip-path: inset(100% 0 0 0); }
+  .heart.cycle { animation: beat 0.42s ease-out var(--heart-delay, 0ms); }
+  .heart.cycle .heart-full { animation: heart-fill var(--heart-cycle, 3000ms) linear var(--heart-delay, 0ms) forwards; }
+  .status[data-state="ok"] { color: var(--text); }
+  .status[data-state="down"] { color: var(--danger); }
+  .status[data-state="loading"] .heart { animation: pulse 1s ease-in-out infinite; }
+  @keyframes beat {
+    0%, 100% { transform: scale(1); }
+    45% { transform: scale(1.4); }
+  }
+  /* Full while it beats, then empty, then rising to full. The heart shape
+     spans roughly 16% to 88% of the icon's height. */
+  @keyframes heart-fill {
+    0%, 14% { clip-path: inset(0 0 0 0); }
+    14.01% { clip-path: inset(88% 0 0 0); }
+    100% { clip-path: inset(16% 0 0 0); }
+  }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--control);
+    color: var(--muted);
+  }
+  .icon-btn svg { width: 22px; height: 22px; }
+
+  .server-line {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    max-width: 100%;
+    min-height: 32px;
+    margin: 2px 0 12px;
+    padding: 4px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .server-value {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 13px;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+
+  .banner {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    font-size: 15px;
+    color: var(--text);
+    background: color-mix(in srgb, var(--heat) 16%, var(--card));
+    border: 1px solid color-mix(in srgb, var(--heat) 45%, transparent);
+  }
+  .banner strong { display: block; margin-bottom: 2px; }
+
+  /* Systems */
+  .system + .system { margin-top: 30px; }
+  .system-title { margin: 0 4px 10px; font-size: 22px; font-weight: 700; }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+    gap: 16px 12px;
+    align-items: start;
+  }
+  .control { container-type: inline-size; min-width: 0; }
+  .section-label {
+    margin: 0 4px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .seg {
+    display: grid;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 18px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+  }
+  .seg-mode { grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); }
+  .seg-user { grid-template-columns: repeat(3, 1fr); }
+  @container (min-width: 470px) {
+    .seg-user { grid-template-columns: repeat(6, 1fr); }
+  }
+  .opt {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 58px;
+    min-width: 0;
+    padding: 0 2px;
+    border-radius: 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .opt svg { width: 24px; height: 24px; }
+  .opt:active { background: var(--control); }
+  .opt[aria-pressed="true"] { background: var(--accent, var(--scene)); color: var(--on-accent); }
+  .seg-user .opt { --accent: var(--scene); }
+  .seg-user .opt[data-code="0"] { --accent: var(--stop); }
+
+  .seg-plain {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    padding: 3px;
+    border-radius: 13px;
+    background: var(--control);
+    box-shadow: none;
+  }
+  .seg-plain .opt { min-height: 44px; border-radius: 10px; font-size: 15px; }
+  .seg-plain .opt:active { background: none; }
+  .seg-plain .opt[aria-pressed="true"] {
+    background: var(--raised);
+    color: var(--text);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  }
+
+  .alert {
+    margin: 12px 0 0;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+  }
+  .alert:empty { display: none; }
+
+  /* Rooms */
+  .zones {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+    gap: 12px;
+    margin-top: 22px;
+  }
+  .zone {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px;
+    border-radius: 22px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    border: 1.5px solid transparent;
+    transition: border-color 0.2s, background-color 0.2s;
+  }
+  .zone[data-on="1"] {
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--card));
+  }
+  .zone-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .zone-title { min-width: 0; }
+  .zone-name {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .zone-state { margin: 2px 0 0; font-size: 15px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .zone[data-on="1"] .zone-state { color: var(--accent); font-weight: 600; }
+  .zone-state .dot { display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .zone[data-active="1"] .zone-state .dot { display: block; animation: pulse 1.6s ease-in-out infinite; }
+  .zone .alert { margin: -6px 0 0; }
+
+  /* iOS-style switch with a 51x44 touch area */
+  .switch { flex: none; display: flex; align-items: center; height: 44px; }
+  .switch-track {
+    position: relative;
+    width: 51px;
+    height: 31px;
+    border-radius: 16px;
+    background: var(--control-press);
+    transition: background-color 0.2s;
+  }
+  .switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 27px;
+    height: 27px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+    transition: transform 0.2s;
+  }
+  .switch[aria-checked="true"] .switch-track { background: var(--accent); }
+  .switch[aria-checked="true"] .switch-track::after { transform: translateX(20px); }
+
+  .zone-body { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .reading { flex: 1 1 124px; min-width: 0; }
+  .reading-value {
+    font-size: 46px;
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+  .reading-label { margin-top: 6px; font-size: 14px; color: var(--muted); }
+
+  .targets { flex: none; display: flex; flex-direction: column; gap: 10px; margin-left: auto; }
+  .target { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .target-label { font-size: 13px; font-weight: 600; color: var(--muted); padding-right: 4px; }
+  .stepper { display: flex; align-items: center; border-radius: 26px; background: var(--control); }
+  .step { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: var(--text); }
+  .step svg { width: 22px; height: 22px; }
+  .step:active { background: var(--control-press); }
+  .step:disabled { opacity: 0.3; }
+  .step-value {
+    min-width: 66px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+  }
+  .zone[data-on="0"] .step-value { color: var(--muted); }
+
+  .notice {
+    margin-top: 8px;
+    padding: 28px 20px;
+    border-radius: 22px;
+    background: var(--card);
+    text-align: center;
+    color: var(--muted);
+  }
+  .notice strong { display: block; color: var(--text); font-size: 19px; margin-bottom: 6px; }
+  .notice .btn { margin-top: 16px; }
+
+  /* Buttons and form fields */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 46px;
+    padding: 0 20px;
+    border-radius: 23px;
+    background: var(--control);
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .btn:active { background: var(--control-press); }
+  .btn.primary { background: var(--cool); color: var(--on-accent); }
+  .btn.primary:active { opacity: 0.8; }
+  .btn.text { min-height: 44px; padding: 0 4px; background: none; color: var(--cool); font-weight: 500; white-space: normal; text-align: left; }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 30px;
+    padding: 16px 4px 0;
+    border-top: 1px solid var(--line);
+    font-size: 15px;
+    color: var(--muted);
+  }
+  footer .seg-plain { width: 190px; }
+  footer .seg-plain .opt { min-height: 40px; }
+  .footer-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--cool); }
+
+  /* Settings */
+  .back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px 0 0; color: var(--cool); font-size: 17px; }
+  .back svg { width: 22px; height: 22px; }
+  .settings { display: grid; gap: 14px; max-width: 640px; margin-top: 14px; }
+  .card { padding: 16px; border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
+  .field-label { display: block; margin: 0 0 8px; font-size: 15px; font-weight: 650; }
+  .field-row { display: flex; gap: 8px; align-items: center; }
+  .field-row input { flex: 1 1 auto; min-width: 0; }
+  input[type="text"] {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--bg);
+    font-size: 17px;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 16px; }
+  .link-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 11px 14px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--bg);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    -webkit-user-select: all;
+    user-select: all;
+  }
+  .hint { margin: 8px 2px 0; font-size: 14px; color: var(--muted); }
+  .field-error { margin: 8px 2px 0; font-size: 14px; color: var(--danger); }
+  .field-error:empty { display: none; }
+  .divider { height: 1px; margin: 16px 0; background: var(--line); }
+  .center { text-align: center; }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 20px);
+    width: max-content;
+    max-width: min(520px, calc(100vw - 32px));
+    padding: 13px 18px;
+    border-radius: 16px;
+    background: #2a2a2e;
+    color: #fff;
+    font-size: 15px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  [data-mode="cool"] { --accent: var(--cool); }
+  [data-mode="heat"] { --accent: var(--heat); }
+  [data-mode="dry"] { --accent: var(--dry); }
+  [data-mode="auto"] { --accent: var(--auto); }
+  [data-mode="fan"] { --accent: var(--fan); }
+  [data-mode="stop"] { --accent: var(--stop); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::after { animation: none !important; transition: none !important; }
+    /* The slow fill carries information, so it stays; only the beat goes. */
+    .heart.cycle .heart-full { animation: heart-fill var(--heart-cycle, 3000ms) linear var(--heart-delay, 0ms) forwards !important; }
+  }
+  @media (max-width: 350px) {
+    h1 { font-size: 28px; }
+    .reading-value { font-size: 40px; }
+    .step { width: 46px; height: 46px; }
+    .step-value { min-width: 58px; }
+    .status { padding: 0 11px 0 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="page" id="page"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+
+// Climate: a static single-page app for an Airzone system.
+// It has no backend of its own. It talks to the Airzone Local API at the
+// address chosen in Settings, and keeps its settings in localStorage only.
+
+const DEFAULT_SERVER = 'http://192.168.50.10:3000';
+const AIRZONE_PORT = '3000';
+const STORAGE_KEY = 'climate.settings';
+const POLL_MS = 3000;
+const REQUEST_TIMEOUT_MS = 8000;
+const SETPOINT_DEBOUNCE_MS = 650;
+// After a change the Airzone needs about 4 seconds before it reports the new
+// value consistently (it briefly flips back to the old one), so the value the
+// user just set is shown for this long before the device is trusted again.
+const OPTIMISTIC_HOLD_MS = 6000;
+
+// ---------------------------------------------------------------- text ---
+
+const I18N = {
+  en: {
+    appTitle: 'Climate',
+    connecting: 'Connecting…',
+    live: 'Live',
+    offline: 'Offline',
+    demo: 'Demo',
+    syncNow: 'Sync now',
+    settings: 'Settings',
+    back: 'Back',
+    acServer: 'AC server',
+    roomsOn: '{on} of {total} rooms on',
+    lastKnown: 'showing last known state',
+    notConnected: 'Not connected',
+    userMode: 'User mode',
+    acMode: 'AC mode',
+    system: 'System {n}',
+    modes: { 1: 'Stop', 2: 'Cool', 3: 'Heat', 4: 'Fan', 5: 'Dry', 6: 'Aux heat', 7: 'Auto' },
+    userModes: { 0: 'Stop', 1: 'Comfort', 2: 'Away', 3: 'Night', 4: 'Eco', 5: 'Vacation' },
+    off: 'Off',
+    cooling: 'Cooling',
+    heating: 'Heating',
+    drying: 'Drying',
+    running: 'Running',
+    idle: 'On · idle',
+    now: 'Now',
+    humidity: '{n}% humidity',
+    target: 'Target',
+    coolTo: 'Cool to',
+    heatTo: 'Heat to',
+    power: '{room} power',
+    lower: 'Lower {room} temperature ({what})',
+    raise: 'Raise {room} temperature ({what})',
+    zone: 'Zone {n}',
+    reading: 'Reading your rooms…',
+    cantRead: "Can't read the air conditioning",
+    tryAgain: 'Try again',
+    noRooms: 'No rooms found',
+    noRoomsDetail: 'The AC server answered but listed no zones.',
+    errTimeout: 'No answer from {server}.',
+    errUnreachable: "Can't reach {server}. Check the address and that this phone is on the same network.",
+    errMixed: 'This page was opened over HTTPS, so the browser refuses to talk to the plain http:// address {server}. Open the app from an http:// address, or use an https:// AC server address.',
+    errBadReply: '{server} answered, but not like an Airzone system.',
+    viewOnlyTitle: 'View only',
+    viewOnly: 'This address can be read, but the browser blocked the change. The Airzone box does not accept changes from web pages directly; set the AC server address to a relay to control the AC.',
+    title: 'Title',
+    serverAddress: 'AC server address',
+    serverHint: 'Host and port of the Airzone box or of a relay, for example 192.168.50.10:3000. Port 3000 is assumed when left out. Type "demo" to try the app with fake rooms.',
+    serverInvalid: 'That does not look like an address. Example: 192.168.50.10:3000',
+    save: 'Save',
+    saved: 'Saved',
+    useDefault: 'Use the default ({server})',
+    shareLink: 'Link with this address',
+    shareHint: 'Opening this link, or a QR code of it, sets this AC server address on that phone.',
+    copy: 'Copy',
+    copied: 'Copied',
+    copyFailed: 'Select the link and copy it',
+    language: 'Language',
+    theme: 'Theme',
+    themeAuto: 'Auto',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    storedLocally: 'Settings are saved only in this browser.',
+  },
+  zh: {
+    appTitle: '空调',
+    connecting: '正在连接…',
+    live: '实时',
+    offline: '离线',
+    demo: '演示',
+    syncNow: '立即同步',
+    settings: '设置',
+    back: '返回',
+    acServer: '空调服务器',
+    roomsOn: '{total} 个房间，{on} 个开启',
+    lastKnown: '显示的是上次读取的状态',
+    notConnected: '未连接',
+    userMode: '用户模式',
+    acMode: '空调模式',
+    system: '系统 {n}',
+    modes: { 1: '停止', 2: '制冷', 3: '制热', 4: '送风', 5: '除湿', 6: '辅助加热', 7: '自动' },
+    userModes: { 0: '停止', 1: '舒适', 2: '外出', 3: '夜间', 4: '节能', 5: '度假' },
+    off: '已关闭',
+    cooling: '制冷中',
+    heating: '制热中',
+    drying: '除湿中',
+    running: '运行中',
+    idle: '已开启 · 待机',
+    now: '当前',
+    humidity: '湿度 {n}%',
+    target: '目标',
+    coolTo: '制冷至',
+    heatTo: '制热至',
+    power: '{room} 电源',
+    lower: '调低{room}温度（{what}）',
+    raise: '调高{room}温度（{what}）',
+    zone: '区域 {n}',
+    reading: '正在读取房间…',
+    cantRead: '无法读取空调状态',
+    tryAgain: '重试',
+    noRooms: '没有找到房间',
+    noRoomsDetail: '空调服务器有回应，但没有列出任何区域。',
+    errTimeout: '{server} 没有回应。',
+    errUnreachable: '无法连接 {server}。请检查地址，并确认手机在同一网络中。',
+    errMixed: '此页面通过 HTTPS 打开，浏览器会拒绝访问 http:// 地址 {server}。请从 http:// 地址打开本应用，或使用 https:// 的空调服务器地址。',
+    errBadReply: '{server} 有回应，但不像是 Airzone 系统。',
+    viewOnlyTitle: '仅可查看',
+    viewOnly: '此地址可以读取，但浏览器拦截了更改。Airzone 主机不接受网页直接发出的更改；要控制空调，请把空调服务器地址设为中继。',
+    title: '标题',
+    serverAddress: '空调服务器地址',
+    serverHint: 'Airzone 主机或中继的地址和端口，例如 192.168.50.10:3000。不填端口时默认为 3000。输入“demo”可用模拟房间试用。',
+    serverInvalid: '这不像是一个地址。例如：192.168.50.10:3000',
+    save: '保存',
+    saved: '已保存',
+    useDefault: '使用默认地址（{server}）',
+    shareLink: '包含此地址的链接',
+    shareHint: '打开此链接或它的二维码，即可在那台手机上设置这个空调服务器地址。',
+    copy: '复制',
+    copied: '已复制',
+    copyFailed: '请选中链接后复制',
+    language: '语言',
+    theme: '主题',
+    themeAuto: '自动',
+    themeLight: '浅色',
+    themeDark: '深色',
+    storedLocally: '设置仅保存在此浏览器中。',
+  },
+};
+
+function t(key, vars) {
+  let value = I18N[settings.lang];
+  for (const part of key.split('.')) value = value == null ? undefined : value[part];
+  if (typeof value !== 'string') return key;
+  return vars ? value.replace(/\{(\w+)\}/g, (_, name) => (name in vars ? String(vars[name]) : '')) : value;
+}
+
+// ------------------------------------------------------------ settings ---
+
+// "192.168.50.10", "192.168.50.10:3000", "https://ac.example.com/airzone" or
+// "demo" -> the base address requests are sent to. Returns null if unusable.
+function normalizeServer(input) {
+  let text = String(input == null ? '' : input).trim();
+  if (!text) return null;
+  if (text.toLowerCase() === 'demo') return 'demo';
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text);
+  if (!hasScheme) text = `http://${text}`;
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    return null;
+  }
+  if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password) return null;
+  // Host names, IPv4 addresses, or an IPv6 address in brackets; nothing else.
+  if (!/^([a-z0-9-]+(\.[a-z0-9-]+)*|\[[0-9a-f:.]+\])$/i.test(url.hostname)) return null;
+  const path = url.pathname.replace(/\/+$/, '').replace(/\/api\/v1(\/hvac)?$/i, '');
+  // A bare host such as "192.168.50.10" means the Airzone port.
+  const host = !hasScheme && !url.port && !path ? `${url.hostname}:${AIRZONE_PORT}` : url.host;
+  return `${url.protocol}//${host}${path}`;
+}
+
+const displayServer = (server) => (server === 'demo' ? 'demo' : server.replace(/^http:\/\//, ''));
+
+function loadSettings() {
+  const result = {
+    server: DEFAULT_SERVER,
+    lang: /^zh\b/i.test(navigator.language || '') ? 'zh' : 'en',
+    theme: 'auto',
+    title: '',
+    urlServer: '',
+  };
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    if (normalizeServer(stored.server)) result.server = normalizeServer(stored.server);
+    if (stored.lang === 'en' || stored.lang === 'zh') result.lang = stored.lang;
+    if (['auto', 'light', 'dark'].includes(stored.theme)) result.theme = stored.theme;
+    if (typeof stored.title === 'string') result.title = stored.title.slice(0, 40);
+    if (typeof stored.urlServer === 'string') result.urlServer = stored.urlServer;
+  } catch {
+    // Unreadable or blocked storage: run with defaults.
+  }
+  return result;
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Private browsing can refuse storage; the settings then last until the page closes.
+  }
+}
+
+const settings = loadSettings();
+
+// A link such as ...?server=192.168.50.10:3000 sets the address. It is applied
+// once per distinct value, so a later change made in Settings is not undone
+// each time the same link (for example a home screen icon) is opened again.
+(function applyServerFromLink() {
+  const fromLink = new URLSearchParams(location.search).get('server');
+  if (!fromLink || fromLink === settings.urlServer) return;
+  const server = normalizeServer(fromLink);
+  if (!server) return;
+  settings.server = server;
+  settings.urlServer = fromLink;
+  saveSettings();
+})();
+
+const appTitle = () => settings.title.trim() || t('appTitle');
+
+function shareLink() {
+  const value = encodeURIComponent(displayServer(settings.server)).replace(/%3A/gi, ':').replace(/%2F/gi, '/');
+  return `${location.origin}${location.pathname}?server=${value}`;
+}
+
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  document.documentElement.dataset.theme = settings.theme;
+  const dark = settings.theme === 'dark' || (settings.theme === 'auto' && darkQuery.matches);
+  document.getElementById('meta-theme-color').content = dark ? '#000000' : '#f2f2f7';
+}
+darkQuery.addEventListener('change', applyTheme);
+
+// --------------------------------------------------------------- icons ---
+
+const ICONS = {
+  cool: '<path d="M12 2.5v19M3.8 7.25l16.4 9.5M3.8 16.75l16.4-9.5"/><path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/>',
+  heat: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/>',
+  dry: '<path d="M12 3.2s6.2 6.6 6.2 11.2a6.2 6.2 0 0 1-12.4 0C5.8 9.8 12 3.2 12 3.2z"/>',
+  auto: '<path d="M6.5 19.5 12 4.5l5.5 15M8.6 14h6.8"/>',
+  fan: '<path d="M3 8.5h10.2a2.8 2.8 0 1 0-2.8-2.8M3 12.5h15.2a2.8 2.8 0 1 1-2.8 2.8M3 16.5h6.5"/>',
+  stop: '<path d="M12 3v8.5M6.6 6.6a7.6 7.6 0 1 0 10.8 0"/>',
+  comfort: '<path d="M3.5 11.5 12 4l8.5 7.5M6 9.8V20h12V9.8"/><path d="M10 20v-5.5h4V20"/>',
+  away: '<path d="M13.5 4H19v16h-5.5M3.5 12h10M10 8.5l3.5 3.5-3.5 3.5"/>',
+  night: '<path d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z"/>',
+  eco: '<path d="M5 19.5C4 11 9.5 5 19.5 4.5c.5 10-5 15.5-14.5 15z"/><path d="M5 19.5c2.5-5 5.5-8 9.5-10"/>',
+  vacation: '<path d="M4 8.5h16V19H4zM9 8.5V5.5h6v3M4 13h16"/>',
+  minus: '<path d="M5 12h14"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  sliders: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
+  chevron: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+};
+const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+const HEART_PATH = '<path d="M12 21s-7.6-4.9-9.4-9.7C1.3 7.8 3.6 4.4 7 4.4c2 0 3.7 1 5 2.8 1.3-1.8 3-2.8 5-2.8 3.4 0 5.7 3.4 4.4 6.9C19.6 16.1 12 21 12 21z"/>';
+const HEART = `<span class="heart" id="heart" aria-hidden="true"><svg class="heart-empty" viewBox="0 0 24 24">${HEART_PATH}</svg><svg class="heart-full" viewBox="0 0 24 24">${HEART_PATH}</svg></span>`;
+
+// Airzone "mode" codes, in display order, and "user_mode" codes.
+const MODE_KEYS = { 1: 'stop', 2: 'cool', 3: 'heat', 4: 'fan', 5: 'dry', 6: 'heat', 7: 'auto' };
+const MODE_ORDER = [7, 2, 3, 5, 4, 6, 1];
+const USER_MODES = [
+  { code: 0, icon: 'stop' },
+  { code: 1, icon: 'comfort' },
+  { code: 4, icon: 'eco' },
+  { code: 3, icon: 'night' },
+  { code: 2, icon: 'away' },
+  { code: 5, icon: 'vacation' },
+];
+const modeKey = (code) => MODE_KEYS[code] || 'stop';
+const modeLabel = (code) => (MODE_KEYS[code] ? t(`modes.${code}`) : String(code));
+
+// --------------------------------------------------------------- state ---
+
+const page = document.getElementById('page');
+const toastEl = document.getElementById('toast');
+
+let zones = null;             // rooms as last read from the AC, or null before the first read
+let systemInfo = [];          // per-system data (user mode, errors)
+let loadError = null;         // { code, detail } when the AC can't be read
+let connection = 'loading';   // 'loading' | 'ok' | 'down'
+let viewOnly = false;         // a change was blocked by the browser
+let generation = 0;           // bumped when the AC server address changes
+let builtSignature = '';
+const optimistic = new Map(); // "sys:zone" or "sys" -> Map(field -> { value, until })
+const queued = new Map();     // same keys -> { ids, name, changes, timer }
+
+const zoneKey = (z) => `${z.systemID}:${z.zoneID}`;
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const route = () => (location.hash === '#settings' ? 'settings' : 'home');
+
+// ------------------------------------------------------------- network ---
+
+function fail(code, detail) {
+  const err = new Error(code);
+  err.code = code;
+  err.detail = detail || '';
+  return err;
+}
+
+// Airzone reports errors as a list of objects or one object; flatten to text.
+function describeErrors(errors) {
+  if (!errors) return '';
+  const parts = [];
+  for (const item of Array.isArray(errors) ? errors : [errors]) {
+    if (typeof item === 'string') parts.push(item);
+    else if (item && typeof item === 'object') {
+      for (const [key, value] of Object.entries(item)) {
+        if (key === 'systemID' || key === 'zoneID' || key === 'zone ID') continue;
+        parts.push(key === 'error' ? String(value) : `${key}: ${value}`);
+      }
+    }
+  }
+  return parts.join('; ');
+}
+
+function errorText(err) {
+  const server = displayServer(settings.server);
+  if (err.code === 'timeout') return t('errTimeout', { server });
+  if (err.code === 'mixed') return t('errMixed', { server });
+  if (err.code === 'badReply') return t('errBadReply', { server });
+  if (err.code === 'device') return err.detail;
+  if (err.code === 'blocked') return t('viewOnly');
+  return t('errUnreachable', { server });
+}
+
+// One request at a time: the Airzone webserver is a small embedded device.
+let requestChain = Promise.resolve();
+function airzone(method, body) {
+  const run = () => (settings.server === 'demo' ? demoRequest(method, body) : httpRequest(method, body));
+  const result = requestChain.then(run, run);
+  requestChain = result.catch(() => {});
+  return result;
+}
+
+async function httpRequest(method, body) {
+  const server = settings.server;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let response;
+  let text;
+  try {
+    // No Content-Type header on purpose: the body then goes out as text/plain,
+    // which lets reads through without a CORS preflight the Airzone box fails.
+    response = await fetch(`${server}/api/v1/hvac`, {
+      method,
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: controller.signal,
+    });
+    text = await response.text();
+  } catch (err) {
+    if (err.name === 'AbortError') throw fail('timeout');
+    if (location.protocol === 'https:' && server.startsWith('http://')) throw fail('mixed');
+    throw fail(method === 'PUT' && connection === 'ok' ? 'blocked' : 'unreachable');
+  } finally {
+    clearTimeout(timer);
+  }
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // handled below
+  }
+  if (!response.ok) throw fail('device', describeErrors(json && json.errors) || `HTTP ${response.status}`);
+  if (!json || typeof json !== 'object') throw fail('badReply');
+  return json;
+}
+
+// Fake rooms for the address "demo". Nothing leaves the browser.
+const demo = {
+  systems: [{ systemID: 1, user_mode: 4, errors: [] }],
+  zones: [
+    { systemID: 1, zoneID: 1, name: 'Living room', on: 0, double_sp: 1, coolsetpoint: 25, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 25, roomTemp: 26.2, temp_step: 0.5, modes: [7, 2, 3, 5], mode: 2, humidity: 48, units: 0, errors: [], air_demand: 0, cold_demand: 0, heat_demand: 0, master_zoneID: 1 },
+    { systemID: 1, zoneID: 2, name: 'Bedroom', on: 0, double_sp: 1, coolsetpoint: 24, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 24, roomTemp: 25.5, temp_step: 1, mode: 2, humidity: 55, units: 0, errors: [], air_demand: 0, cold_demand: 0, heat_demand: 0, master_zoneID: 1 },
+    { systemID: 1, zoneID: 3, name: 'Office', on: 1, double_sp: 1, coolsetpoint: 24, coolmaxtemp: 30, coolmintemp: 18, heatsetpoint: 19, heatmaxtemp: 30, heatmintemp: 15, maxTemp: 30, minTemp: 18, setpoint: 24, roomTemp: 24.5, temp_step: 1, mode: 2, humidity: 53, units: 0, errors: [], air_demand: 1, cold_demand: 1, heat_demand: 0, master_zoneID: 1 },
+  ],
+};
+
+async function demoRequest(method, body) {
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  if (method === 'POST') {
+    return structuredClone('zoneID' in body ? { systems: [{ data: demo.zones }] } : { systems: demo.systems });
+  }
+  const { systemID, zoneID, ...changes } = body;
+  if (zoneID === undefined) {
+    const system = demo.systems.find((s) => s.systemID === systemID);
+    if (!system) throw fail('device', 'systemid not available');
+    if ('user_mode' in changes) {
+      system.user_mode = changes.user_mode;
+      if (changes.user_mode === 0) for (const z of demo.zones) z.on = 0;
+    }
+  } else {
+    const zone = demo.zones.find((z) => z.systemID === systemID && z.zoneID === zoneID);
+    if (!zone) throw fail('device', 'zoneid not available');
+    if ('on' in changes) zone.on = changes.on;
+    if ('mode' in changes) for (const z of demo.zones) if (z.systemID === systemID) z.mode = changes.mode;
+    if ('coolsetpoint' in changes) zone.coolsetpoint = changes.coolsetpoint;
+    if ('heatsetpoint' in changes) zone.heatsetpoint = changes.heatsetpoint;
+    if ('setpoint' in changes) zone[zone.mode === 3 ? 'heatsetpoint' : 'coolsetpoint'] = changes.setpoint;
+  }
+  for (const zone of demo.zones) {
+    const heating = zone.mode === 3;
+    zone.minTemp = heating ? zone.heatmintemp : zone.coolmintemp;
+    zone.maxTemp = heating ? zone.heatmaxtemp : zone.coolmaxtemp;
+    zone.setpoint = heating ? zone.heatsetpoint : zone.coolsetpoint;
+    const cold = zone.on === 1 && [2, 5, 7].includes(zone.mode) && zone.roomTemp > zone.coolsetpoint;
+    const heat = zone.on === 1 && [3, 7].includes(zone.mode) && zone.roomTemp < zone.heatsetpoint;
+    zone.cold_demand = cold ? 1 : 0;
+    zone.heat_demand = heat ? 1 : 0;
+    zone.air_demand = cold || heat ? 1 : 0;
+  }
+  return { data: body };
+}
+
+// ---------------------------------------------------------------- sync ---
+
+let syncing = null;
+let syncAgain = false;
+let lastSyncStart = 0;
+
+// Reads the AC state. If a read is already running, one more is run after it,
+// so a caller that has just written always ends up with a newer state.
+function sync() {
+  if (syncing) {
+    syncAgain = true;
+    return syncing;
+  }
+  syncing = (async () => {
+    do {
+      syncAgain = false;
+      lastSyncStart = Date.now();
+      const mine = generation;
+      try {
+        const reply = await airzone('POST', { systemID: 0, zoneID: 0 });
+        const list = [];
+        for (const system of reply.systems || []) list.push(...(system.data || []));
+        if (!reply.systems && Array.isArray(reply.data)) list.push(...reply.data);
+        let systems = null;
+        try {
+          const info = await airzone('POST', { systemID: 127 });
+          systems = info.systems || (info.data ? [].concat(info.data) : []);
+        } catch {
+          // Older firmware may not answer this; keep what we had.
+        }
+        if (mine !== generation) continue;
+        zones = list;
+        if (systems) systemInfo = systems;
+        loadError = null;
+        connection = 'ok';
+        beat();
+      } catch (err) {
+        if (mine !== generation) continue;
+        loadError = { code: err.code || 'unreachable', detail: err.detail || '' };
+        connection = 'down';
+      }
+      render();
+    } while (syncAgain);
+    syncing = null;
+  })();
+  return syncing;
+}
+
+let pollTimer = 0;
+function schedulePoll() {
+  clearTimeout(pollTimer);
+  if (document.visibilityState !== 'visible') return;
+  const wait = Math.max(400, POLL_MS - (Date.now() - lastSyncStart));
+  pollTimer = setTimeout(() => sync().then(schedulePoll), wait);
+}
+function wake() {
+  if (document.visibilityState !== 'visible') {
+    clearTimeout(pollTimer);
+    return;
+  }
+  sync().then(schedulePoll);
+}
+
+// The heart beats on each successful sync, then fills from empty to full
+// over the time until the next one. `resume` continues a cycle already under
+// way (after the page was rebuilt) instead of starting a new one.
+let lastBeatAt = 0;
+function beat(resume = false) {
+  const heart = document.getElementById('heart');
+  if (!resume) lastBeatAt = Date.now();
+  if (!heart) return;
+  heart.style.setProperty('--heart-cycle', `${POLL_MS}ms`);
+  heart.style.setProperty('--heart-delay', `${resume ? lastBeatAt - Date.now() : 0}ms`);
+  heart.classList.remove('cycle');
+  void heart.getBoundingClientRect();
+  heart.classList.add('cycle');
+}
+
+// -------------------------------------------------------------- writes ---
+
+function setOptimistic(key, field, value, until = Infinity) {
+  if (!optimistic.has(key)) optimistic.set(key, new Map());
+  optimistic.get(key).set(field, { value, until });
+}
+
+// Drop the values the user set once their hold time is over.
+function reconcile() {
+  const now = Date.now();
+  for (const [key, fields] of optimistic) {
+    for (const [field, entry] of fields) if (now > entry.until) fields.delete(field);
+    if (fields.size === 0) optimistic.delete(key);
+  }
+}
+
+function withOptimistic(key, record) {
+  const fields = optimistic.get(key);
+  if (!fields) return record;
+  const merged = { ...record };
+  for (const [field, entry] of fields) merged[field] = entry.value;
+  return merged;
+}
+
+// target: { key, ids: { systemID, zoneID? }, name }
+function change(target, changes, delay = 0) {
+  for (const [field, value] of Object.entries(changes)) setOptimistic(target.key, field, value);
+  let entry = queued.get(target.key);
+  if (!entry) {
+    entry = { ids: target.ids, name: target.name, changes: {}, timer: 0 };
+    queued.set(target.key, entry);
+  }
+  Object.assign(entry.changes, changes);
+  clearTimeout(entry.timer);
+  entry.timer = setTimeout(() => flush(target.key), delay);
+  render();
+}
+
+async function flush(key) {
+  const entry = queued.get(key);
+  if (!entry) return;
+  queued.delete(key);
+  const mine = generation;
+  const fields = Object.keys(entry.changes);
+  const held = (field) => {
+    const value = optimistic.get(key) && optimistic.get(key).get(field);
+    return value && value.value === entry.changes[field] ? value : null;
+  };
+  try {
+    const reply = await airzone('PUT', { ...entry.ids, ...entry.changes });
+    if (mine !== generation) return;
+    const warning = describeErrors(reply.errors);
+    if (warning) toast(warning);
+    viewOnly = false;
+    const until = Date.now() + OPTIMISTIC_HOLD_MS;
+    for (const field of fields) {
+      const value = held(field);
+      if (value) value.until = until;
+    }
+    setTimeout(sync, OPTIMISTIC_HOLD_MS + 200);
+  } catch (err) {
+    if (mine !== generation) return;
+    for (const field of fields) if (held(field)) optimistic.get(key).delete(field);
+    if (err.code === 'blocked') viewOnly = true;
+    else toast(`${entry.name}: ${errorText(err)}`);
+  }
+  render();
+  sync();
+}
+
+let toastTimer = 0;
+function toast(message) {
+  toastEl.textContent = message;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 4500);
+}
+
+// --------------------------------------------------------------- model ---
+
+function formatTemp(value, decimals) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '–';
+  const fixed = decimals === undefined ? (Number.isInteger(value) ? 0 : 1) : decimals;
+  return `${value.toFixed(fixed)}°`;
+}
+
+// Which target temperatures a room shows, depending on the mode.
+function targetsFor(zone) {
+  if (zone.mode === 1 || zone.mode === 4) return [];
+  if (zone.mode === 7 && zone.double_sp === 1 && typeof zone.coolsetpoint === 'number' && typeof zone.heatsetpoint === 'number') {
+    return [
+      { field: 'coolsetpoint', label: 'coolTo', min: zone.coolmintemp, max: zone.coolmaxtemp },
+      { field: 'heatsetpoint', label: 'heatTo', min: zone.heatmintemp, max: zone.heatmaxtemp },
+    ];
+  }
+  if (typeof zone.setpoint !== 'number') return [];
+  return [{ field: 'setpoint', label: 'target', min: zone.minTemp, max: zone.maxTemp }];
+}
+
+function limits(zone, target) {
+  let min = typeof target.min === 'number' ? target.min : -Infinity;
+  let max = typeof target.max === 'number' ? target.max : Infinity;
+  // In Auto the cooling target can't go below the heating target.
+  if (target.field === 'coolsetpoint') min = Math.max(min, zone.heatsetpoint);
+  if (target.field === 'heatsetpoint') max = Math.min(max, zone.coolsetpoint);
+  return { min, max };
+}
+
+function stateText(zone) {
+  if (zone.on !== 1) return t('off');
+  if (zone.cold_demand === 1) return t(modeKey(zone.mode) === 'dry' ? 'drying' : 'cooling');
+  if (zone.heat_demand === 1) return t('heating');
+  if (zone.air_demand === 1) return t('running');
+  return t('idle');
+}
+
+function alertText(record) {
+  const parts = [];
+  for (const item of Array.isArray(record.errors) ? record.errors : []) {
+    if (typeof item === 'string') parts.push(item);
+    else if (item && typeof item === 'object') parts.push(...Object.values(item).map(String));
+  }
+  return parts.join(' · ');
+}
+
+const zoneName = (zone) => zone.name || t('zone', { n: zone.zoneID });
+
+function groupSystems() {
+  const systems = new Map();
+  for (const raw of zones || []) {
+    const zone = withOptimistic(zoneKey(raw), raw);
+    if (!systems.has(zone.systemID)) systems.set(zone.systemID, []);
+    systems.get(zone.systemID).push(zone);
+  }
+  return [...systems.entries()].map(([id, members]) => {
+    // The mode belongs to the system and is set through its master zone.
+    const master =
+      members.find((z) => Array.isArray(z.modes) && z.modes.length) ||
+      members.find((z) => z.zoneID === z.master_zoneID) ||
+      members[0];
+    const available = Array.isArray(master.modes) && master.modes.length ? master.modes : [master.mode];
+    const rawInfo = systemInfo.find((s) => s.systemID === id) || { systemID: id };
+    const info = withOptimistic(String(id), rawInfo);
+    return {
+      id,
+      zones: members,
+      master,
+      modes: MODE_ORDER.filter((code) => available.includes(code)),
+      info,
+      hasUserMode: typeof info.user_mode === 'number',
+    };
+  });
+}
+
+// --------------------------------------------------------------- render ---
+
+// Builds the page for the current route and language. keepTyped preserves an
+// address the user is still typing when only the language or theme changed.
+function renderAll(keepTyped = false) {
+  document.documentElement.lang = settings.lang === 'zh' ? 'zh-Hans' : 'en';
+  document.title = appTitle();
+  document.getElementById('meta-app-title').content = appTitle();
+  builtSignature = '';
+  if (route() === 'settings') {
+    const typed = document.getElementById('set-server');
+    page.innerHTML = settingsHtml();
+    if (keepTyped && typed) document.getElementById('set-server').value = typed.value;
+    return;
+  }
+  page.innerHTML = `
+    <header class="top">
+      <div class="top-text">
+        <h1 id="title">${escapeHtml(appTitle())}</h1>
+        <p class="summary" id="summary"></p>
+      </div>
+      <div class="top-actions">
+        <button class="status" id="status" data-act="sync" data-state="loading" aria-label="${escapeHtml(t('syncNow'))}">${HEART}<span id="status-text"></span></button>
+        <a class="icon-btn" href="#settings" aria-label="${escapeHtml(t('settings'))}">${icon('sliders')}</a>
+      </div>
+    </header>
+    <a class="server-line" href="#settings"><span>${escapeHtml(t('acServer'))}</span><span class="server-value">${escapeHtml(displayServer(settings.server))}</span></a>
+    <div class="banner" id="banner" role="status" hidden></div>
+    <main id="app"></main>
+    <footer>
+      <div class="seg seg-plain" role="group" aria-label="${escapeHtml(t('language'))}">
+        <button class="opt" data-act="lang" data-value="en" aria-pressed="${settings.lang === 'en'}">English</button>
+        <button class="opt" data-act="lang" data-value="zh" aria-pressed="${settings.lang === 'zh'}">中文</button>
+      </div>
+      <a class="footer-link" href="#settings">${escapeHtml(t('settings'))}</a>
+    </footer>`;
+  if (connection === 'ok') beat(true);
+  render();
+}
+
+function setText(el, text) {
+  if (el && el.textContent !== text) el.textContent = text;
+}
+
+// Updates the home page from the current state without rebuilding it.
+function render() {
+  if (route() !== 'home') return;
+  reconcile();
+  const app = document.getElementById('app');
+  const status = document.getElementById('status');
+  status.dataset.state = connection;
+  // Not in sync: back to an empty grey heart.
+  if (connection !== 'ok') document.getElementById('heart').classList.remove('cycle');
+  setText(document.getElementById('status-text'), connection === 'ok' ? t(settings.server === 'demo' ? 'demo' : 'live') : connection === 'down' ? t('offline') : t('connecting'));
+
+  const banner = document.getElementById('banner');
+  banner.hidden = !viewOnly;
+  if (viewOnly && !banner.firstChild) banner.innerHTML = `<strong>${escapeHtml(t('viewOnlyTitle'))}</strong>${escapeHtml(t('viewOnly'))}`;
+  if (!viewOnly) banner.textContent = '';
+
+  const summary = document.getElementById('summary');
+  if (zones === null || zones.length === 0) {
+    builtSignature = '';
+    setText(summary, zones === null ? (loadError ? t('notConnected') : t('connecting')) : t('noRooms'));
+    const html = loadError
+      ? `<div class="notice"><strong>${escapeHtml(t('cantRead'))}</strong>${escapeHtml(errorText(loadError))}<br><button class="btn primary" data-act="sync">${escapeHtml(t('tryAgain'))}</button></div>`
+      : zones === null
+        ? `<div class="notice">${escapeHtml(t('reading'))}</div>`
+        : `<div class="notice"><strong>${escapeHtml(t('noRooms'))}</strong>${escapeHtml(t('noRoomsDetail'))}</div>`;
+    if (app.innerHTML !== html) app.innerHTML = html;
+    return;
+  }
+
+  const systems = groupSystems();
+  const signature = systems
+    .map((s) => `${s.id}/${s.hasUserMode}/${s.modes.join('.')}/${s.zones.map((z) => `${z.zoneID}=${z.name}=${targetsFor(z).map((x) => x.field).join('+')}`).join(',')}`)
+    .join('|');
+  if (signature !== builtSignature) {
+    app.innerHTML = systems.map((s) => systemHtml(s, systems.length > 1)).join('');
+    builtSignature = signature;
+  }
+  for (const system of systems) updateSystem(system);
+
+  const all = systems.flatMap((s) => s.zones);
+  const parts = [t('roomsOn', { on: all.filter((z) => z.on === 1).length, total: all.length })];
+  if (systems.length === 1 && USER_MODES.some((m) => m.code === systems[0].info.user_mode)) parts.push(t(`userModes.${systems[0].info.user_mode}`));
+  if (loadError) parts.push(t('lastKnown'));
+  setText(summary, parts.join(' · '));
+}
+
+function systemHtml(system, labelled) {
+  const userModes = USER_MODES.map(
+    (m) => `<button class="opt" data-act="user-mode" data-system="${system.id}" data-code="${m.code}" aria-pressed="false">${icon(m.icon)}<span>${escapeHtml(t(`userModes.${m.code}`))}</span></button>`,
+  ).join('');
+  const modes = system.modes
+    .map(
+      (code) => `<button class="opt" data-act="mode" data-system="${system.id}" data-code="${code}" data-mode="${modeKey(code)}" aria-pressed="false">${icon(modeKey(code))}<span>${escapeHtml(modeLabel(code))}</span></button>`,
+    )
+    .join('');
+  const cards = system.zones
+    .map((zone) => {
+      const key = zoneKey(zone);
+      const name = escapeHtml(zoneName(zone));
+      const targets = targetsFor(zone)
+        .map((target) => {
+          const what = escapeHtml(t(target.label));
+          return `
+          <div class="target" data-field="${target.field}">
+            <span class="target-label">${what}</span>
+            <div class="stepper">
+              <button class="step" data-act="step" data-key="${key}" data-field="${target.field}" data-dir="-1" aria-label="${escapeHtml(t('lower', { room: zoneName(zone), what: t(target.label) }))}">${icon('minus')}</button>
+              <span class="step-value" aria-live="polite"></span>
+              <button class="step" data-act="step" data-key="${key}" data-field="${target.field}" data-dir="1" aria-label="${escapeHtml(t('raise', { room: zoneName(zone), what: t(target.label) }))}">${icon('plus')}</button>
+            </div>
+          </div>`;
+        })
+        .join('');
+      return `
+      <article class="zone" data-key="${key}">
+        <div class="zone-head">
+          <div class="zone-title">
+            <h3 class="zone-name">${name}</h3>
+            <p class="zone-state"><span class="dot"></span><span class="zone-state-text"></span></p>
+          </div>
+          <button class="switch" role="switch" data-act="power" data-key="${key}" aria-checked="false" aria-label="${escapeHtml(t('power', { room: zoneName(zone) }))}"><span class="switch-track"></span></button>
+        </div>
+        <p class="alert" role="alert"></p>
+        <div class="zone-body">
+          <div class="reading">
+            <div class="reading-value"></div>
+            <div class="reading-label"></div>
+          </div>
+          <div class="targets">${targets}</div>
+        </div>
+      </article>`;
+    })
+    .join('');
+  return `
+    <section class="system" data-system="${system.id}">
+      ${labelled ? `<h2 class="system-title">${escapeHtml(t('system', { n: system.id }))}</h2>` : ''}
+      <div class="controls">
+        ${system.hasUserMode ? `<div class="control"><h2 class="section-label">${escapeHtml(t('userMode'))}</h2><div class="seg seg-user" role="group" aria-label="${escapeHtml(t('userMode'))}">${userModes}</div></div>` : ''}
+        <div class="control"><h2 class="section-label">${escapeHtml(t('acMode'))}</h2><div class="seg seg-mode" role="group" aria-label="${escapeHtml(t('acMode'))}">${modes}</div></div>
+      </div>
+      <p class="alert system-alert" role="alert"></p>
+      <div class="zones">${cards}</div>
+    </section>`;
+}
+
+function updateSystem(system) {
+  const section = document.querySelector(`.system[data-system="${system.id}"]`);
+  if (!section) return;
+  for (const button of section.querySelectorAll('[data-act="user-mode"]')) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.code) === system.info.user_mode));
+  }
+  for (const button of section.querySelectorAll('[data-act="mode"]')) {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.code) === system.master.mode));
+  }
+  setText(section.querySelector('.system-alert'), alertText(system.info));
+  for (const zone of system.zones) {
+    const card = section.querySelector(`.zone[data-key="${zoneKey(zone)}"]`);
+    if (!card) continue;
+    const on = zone.on === 1;
+    card.dataset.on = on ? '1' : '0';
+    card.dataset.mode = modeKey(zone.mode);
+    card.dataset.active = on && (zone.air_demand === 1 || zone.cold_demand === 1 || zone.heat_demand === 1) ? '1' : '0';
+    card.querySelector('.switch').setAttribute('aria-checked', String(on));
+    setText(card.querySelector('.zone-state-text'), stateText(zone));
+    setText(card.querySelector('.alert'), alertText(zone));
+    setText(card.querySelector('.reading-value'), formatTemp(zone.roomTemp, 1));
+    const humidity = typeof zone.humidity === 'number' && zone.humidity > 0 ? ` · ${t('humidity', { n: zone.humidity })}` : '';
+    setText(card.querySelector('.reading-label'), `${t('now')}${humidity}`);
+    for (const target of targetsFor(zone)) {
+      const row = card.querySelector(`.target[data-field="${target.field}"]`);
+      if (!row) continue;
+      const value = zone[target.field];
+      const { min, max } = limits(zone, target);
+      setText(row.querySelector('.step-value'), formatTemp(value));
+      row.querySelector('[data-dir="-1"]').disabled = value <= min;
+      row.querySelector('[data-dir="1"]').disabled = value >= max;
+    }
+  }
+}
+
+function settingsHtml() {
+  const option = (act, value, label, current) => `<button class="opt" data-act="${act}" data-value="${value}" aria-pressed="${value === current}">${escapeHtml(label)}</button>`;
+  return `
+    <header class="top">
+      <div class="top-text">
+        <a class="back" href="#">${icon('chevron')}${escapeHtml(t('back'))}</a>
+        <h1>${escapeHtml(t('settings'))}</h1>
+      </div>
+    </header>
+    <main class="settings">
+      <section class="card">
+        <label class="field-label" for="set-title">${escapeHtml(t('title'))}</label>
+        <input type="text" id="set-title" maxlength="40" autocomplete="off" placeholder="${escapeHtml(t('appTitle'))}" value="${escapeHtml(settings.title)}">
+      </section>
+      <section class="card">
+        <form id="server-form" novalidate>
+          <label class="field-label" for="set-server">${escapeHtml(t('serverAddress'))}</label>
+          <div class="field-row">
+            <input type="text" class="mono" id="set-server" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="${escapeHtml(displayServer(DEFAULT_SERVER))}" value="${escapeHtml(displayServer(settings.server))}">
+            <button type="submit" class="btn primary">${escapeHtml(t('save'))}</button>
+          </div>
+          <p class="field-error" id="server-error" role="alert"></p>
+          <p class="hint">${escapeHtml(t('serverHint'))}</p>
+          <button type="button" class="btn text" data-act="server-default">${escapeHtml(t('useDefault', { server: displayServer(DEFAULT_SERVER) }))}</button>
+        </form>
+        <div class="divider"></div>
+        <span class="field-label">${escapeHtml(t('shareLink'))}</span>
+        <div class="field-row">
+          <div class="link-text" id="share-link">${escapeHtml(shareLink())}</div>
+          <button type="button" class="btn" data-act="copy">${escapeHtml(t('copy'))}</button>
+        </div>
+        <p class="hint">${escapeHtml(t('shareHint'))}</p>
+      </section>
+      <section class="card">
+        <span class="field-label">${escapeHtml(t('language'))}</span>
+        <div class="seg seg-plain" role="group" aria-label="${escapeHtml(t('language'))}">
+          ${option('lang', 'en', 'English', settings.lang)}${option('lang', 'zh', '中文', settings.lang)}
+        </div>
+      </section>
+      <section class="card">
+        <span class="field-label">${escapeHtml(t('theme'))}</span>
+        <div class="seg seg-plain" role="group" aria-label="${escapeHtml(t('theme'))}">
+          ${option('theme', 'auto', t('themeAuto'), settings.theme)}${option('theme', 'light', t('themeLight'), settings.theme)}${option('theme', 'dark', t('themeDark'), settings.theme)}
+        </div>
+      </section>
+      <p class="hint center">${escapeHtml(t('storedLocally'))}</p>
+    </main>`;
+}
+
+// ------------------------------------------------------------- settings ---
+
+function setServer(server) {
+  settings.server = server;
+  saveSettings();
+  generation += 1;
+  for (const entry of queued.values()) clearTimeout(entry.timer);
+  queued.clear();
+  optimistic.clear();
+  zones = null;
+  systemInfo = [];
+  loadError = null;
+  connection = 'loading';
+  viewOnly = false;
+  renderAll();
+  sync();
+}
+
+function saveServerFromForm() {
+  const input = document.getElementById('set-server');
+  const server = normalizeServer(input.value);
+  const error = document.getElementById('server-error');
+  if (!server) {
+    error.textContent = t('serverInvalid');
+    return;
+  }
+  input.value = displayServer(server);
+  setServer(server);
+  toast(t('saved'));
+}
+
+async function copyShareLink() {
+  const link = document.getElementById('share-link');
+  let done = false;
+  try {
+    // The Clipboard API only exists on https:// pages; fall back for http://.
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(link.textContent);
+      done = true;
+    }
+  } catch {
+    done = false;
+  }
+  if (!done) {
+    const range = document.createRange();
+    range.selectNodeContents(link);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    try {
+      done = document.execCommand('copy');
+    } catch {
+      done = false;
+    }
+  }
+  toast(t(done ? 'copied' : 'copyFailed'));
+}
+
+// --------------------------------------------------------------- events ---
+
+document.addEventListener('click', (event) => {
+  const el = event.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  const act = el.dataset.act;
+
+  if (act === 'sync') {
+    if (zones === null) {
+      loadError = null;
+      connection = 'loading';
+      render();
+    }
+    sync();
+    return;
+  }
+  if (act === 'lang') {
+    if (settings.lang === el.dataset.value) return;
+    settings.lang = el.dataset.value;
+    saveSettings();
+    renderAll(true);
+    return;
+  }
+  if (act === 'theme') {
+    settings.theme = el.dataset.value;
+    saveSettings();
+    applyTheme();
+    renderAll(true);
+    return;
+  }
+  if (act === 'server-default') {
+    setServer(DEFAULT_SERVER);
+    toast(t('saved'));
+    return;
+  }
+  if (act === 'copy') {
+    copyShareLink();
+    return;
+  }
+  if (!zones) return;
+  const systems = groupSystems();
+
+  if (act === 'mode' || act === 'user-mode') {
+    const system = systems.find((s) => String(s.id) === el.dataset.system);
+    const code = Number(el.dataset.code);
+    if (!system) return;
+    if (act === 'user-mode') {
+      if (system.info.user_mode === code) return;
+      change({ key: String(system.id), ids: { systemID: system.id }, name: t('userMode') }, { user_mode: code });
+      return;
+    }
+    if (system.master.mode === code) return;
+    // Show the new mode on every room of the system straight away.
+    const until = Date.now() + OPTIMISTIC_HOLD_MS + 1500;
+    for (const zone of system.zones) if (zone !== system.master) setOptimistic(zoneKey(zone), 'mode', code, until);
+    change({ key: zoneKey(system.master), ids: { systemID: system.id, zoneID: system.master.zoneID }, name: t('acMode') }, { mode: code });
+    return;
+  }
+
+  const zone = systems.flatMap((s) => s.zones).find((z) => zoneKey(z) === el.dataset.key);
+  if (!zone) return;
+  const target = { key: zoneKey(zone), ids: { systemID: zone.systemID, zoneID: zone.zoneID }, name: zoneName(zone) };
+
+  if (act === 'power') {
+    change(target, { on: zone.on === 1 ? 0 : 1 });
+  } else if (act === 'step') {
+    const setting = targetsFor(zone).find((x) => x.field === el.dataset.field);
+    if (!setting) return;
+    const step = zone.temp_step > 0 ? zone.temp_step : zone.units === 1 ? 1 : 0.5;
+    const { min, max } = limits(zone, setting);
+    const stepped = Math.round((zone[setting.field] + Number(el.dataset.dir) * step) / step) * step;
+    const next = Math.round(Math.min(max, Math.max(min, stepped)) * 10) / 10;
+    if (next !== zone[setting.field]) change(target, { [setting.field]: next }, SETPOINT_DEBOUNCE_MS);
+  }
+});
+
+document.addEventListener('submit', (event) => {
+  if (event.target.id !== 'server-form') return;
+  event.preventDefault();
+  saveServerFromForm();
+});
+
+document.addEventListener('input', (event) => {
+  if (event.target.id === 'set-title') {
+    settings.title = event.target.value.slice(0, 40);
+    saveSettings();
+    document.title = appTitle();
+    document.getElementById('meta-app-title').content = appTitle();
+  } else if (event.target.id === 'set-server') {
+    document.getElementById('server-error').textContent = '';
+  }
+});
+
+window.addEventListener('hashchange', () => {
+  renderAll();
+  window.scrollTo(0, 0);
+});
+document.addEventListener('visibilitychange', wake);
+window.addEventListener('pageshow', (event) => { if (event.persisted) wake(); });
+window.addEventListener('online', wake);
+
+applyTheme();
+renderAll();
+wake();
+</script>
+</body>
+</html>
