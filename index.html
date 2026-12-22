@@ -600,6 +600,68 @@
   [data-mode="fan"] { --accent: var(--fan); }
   [data-mode="stop"] { --accent: var(--stop); }
 
+  /* Feedback on the control that was used: a spinner while the change is on
+     its way, then a green tick with a ring, or a red cross with a shake. The
+     badge sits beside the control's label and always keeps its space. */
+  .fb {
+    position: relative;
+    flex: none;
+    display: inline-block;
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    vertical-align: -3px;
+    opacity: 0;
+  }
+  .fb::after {
+    content: '';
+    display: none;
+    position: absolute;
+    inset: 0;
+    background: var(--on-accent);
+    -webkit-mask: var(--fb-glyph, none) center / 11px 11px no-repeat;
+    mask: var(--fb-glyph, none) center / 11px 11px no-repeat;
+  }
+  [data-fb="ok"] .fb::after, [data-fb="fail"] .fb::after { display: block; }
+  .section-label .fb, .timer-label .fb { margin-left: 6px; }
+  .target-label .fb { margin-right: 6px; }
+  .zone-head .fb { margin-left: auto; width: 20px; height: 20px; }
+  .zone-head .fb::after { -webkit-mask-size: 13px 13px; mask-size: 13px 13px; }
+  [data-fb="pending"] .fb {
+    opacity: 1;
+    border: 2px solid var(--muted);
+    border-right-color: transparent;
+    animation: fb-spin 0.7s linear infinite;
+  }
+  [data-fb="ok"] .fb {
+    opacity: 1;
+    background: var(--auto);
+    --fb-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.2 6.4l2.5 2.5 5-5.6'/%3E%3C/svg%3E");
+    animation: fb-pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  [data-fb="fail"] .fb {
+    opacity: 1;
+    background: var(--danger);
+    --fb-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M3 3l6 6M9 3l-6 6'/%3E%3C/svg%3E");
+    animation: fb-pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  [data-fb="ok"] :is(.seg, .switch-track, .stepper) { --fb-color: var(--auto); animation: fb-ring 0.9s ease-out; }
+  [data-fb="fail"] :is(.seg, .switch-track, .stepper) { --fb-color: var(--danger); animation: fb-ring 0.9s ease-out, fb-shake 0.45s ease-in-out; }
+  @keyframes fb-spin { to { transform: rotate(360deg); } }
+  @keyframes fb-pop { from { transform: scale(0.3); opacity: 0; } }
+  @keyframes fb-ring {
+    from { outline: 3px solid var(--fb-color); outline-offset: 0; }
+    to { outline: 3px solid transparent; outline-offset: 7px; }
+  }
+  @keyframes fb-shake {
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::after { animation: none !important; transition: none !important; }
     /* The slow fill carries information, so it stays; only the beat goes. */
@@ -617,6 +679,7 @@
 <body>
 <div class="page" id="page"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sr-only" id="announce" role="status" aria-live="polite"></div>
 
 <script>
 'use strict';
@@ -720,6 +783,7 @@ const I18N = {
     copy: 'Copy',
     copied: 'Copied',
     copyFailed: 'Select the link and copy it',
+    changeDone: '{name}: done',
     syncEvery: 'Sync every',
     seconds: '{n} s',
     language: 'Language',
@@ -808,6 +872,7 @@ const I18N = {
     copy: '复制',
     copied: '已复制',
     copyFailed: '请选中链接后复制',
+    changeDone: '{name}：已完成',
     syncEvery: '同步间隔',
     seconds: '{n} 秒',
     language: '语言',
@@ -1320,13 +1385,64 @@ function withOptimistic(key, record) {
   return merged;
 }
 
+// Every change shows its progress on the control that was used: a spinner
+// while it is on its way, then a tick, or a cross and a shake. A control is
+// named by a CSS selector, so it is found again after the page is rebuilt.
+const FEEDBACK_SHOW_MS = 1800;
+const feedback = new Map(); // selector -> { pending, failed, state, timer }
+
+function paintFeedback(selector) {
+  const entry = feedback.get(selector);
+  for (const el of document.querySelectorAll(selector)) {
+    if (entry) el.dataset.fb = entry.state;
+    else delete el.dataset.fb;
+  }
+}
+
+function feedbackStart(selector) {
+  const entry = feedback.get(selector) || { pending: 0, failed: false, state: '', timer: 0 };
+  clearTimeout(entry.timer);
+  if (entry.pending === 0) entry.failed = false;
+  entry.pending += 1;
+  entry.state = 'pending';
+  feedback.set(selector, entry);
+  paintFeedback(selector);
+}
+
+// A control waiting on several changes (the all-rooms timer) shows the result
+// once the last one is back: a cross if any of them failed.
+function feedbackEnd(selector, ok) {
+  const entry = feedback.get(selector);
+  if (!entry) return;
+  entry.pending -= 1;
+  if (!ok) entry.failed = true;
+  if (entry.pending > 0) return;
+  entry.state = entry.failed ? 'fail' : 'ok';
+  paintFeedback(selector);
+  entry.timer = setTimeout(() => {
+    feedback.delete(selector);
+    paintFeedback(selector);
+  }, FEEDBACK_SHOW_MS);
+}
+
+function clearFeedback() {
+  for (const entry of feedback.values()) clearTimeout(entry.timer);
+  feedback.clear();
+}
+
 // target: { key, ids: { systemID, zoneID? }, name }
-function change(target, changes, delay = 0) {
+// anchors: selectors of the controls that show how the change went.
+function change(target, changes, delay = 0, anchors = []) {
   for (const [field, value] of Object.entries(changes)) setOptimistic(target.key, field, value);
   let entry = queued.get(target.key);
   if (!entry) {
-    entry = { ids: target.ids, name: target.name, changes: {}, timer: 0 };
+    entry = { ids: target.ids, name: target.name, changes: {}, timer: 0, anchors: new Set() };
     queued.set(target.key, entry);
+  }
+  for (const selector of anchors) {
+    if (entry.anchors.has(selector)) continue;
+    entry.anchors.add(selector);
+    feedbackStart(selector);
   }
   Object.assign(entry.changes, changes);
   clearTimeout(entry.timer);
@@ -1344,11 +1460,14 @@ async function flush(key) {
     const value = optimistic.get(key) && optimistic.get(key).get(field);
     return value && value.value === entry.changes[field] ? value : null;
   };
+  let ok = false;
   try {
     const reply = await airzone('PUT', { ...entry.ids, ...entry.changes });
     if (mine !== generation) return;
     const warning = describeErrors(reply.errors);
     if (warning) toast(warning);
+    else document.getElementById('announce').textContent = t('changeDone', { name: entry.name });
+    ok = !warning;
     viewOnly = false;
     const until = Date.now() + OPTIMISTIC_HOLD_MS;
     for (const field of fields) {
@@ -1362,6 +1481,7 @@ async function flush(key) {
     if (err.code === 'blocked') viewOnly = true;
     else toast(`${entry.name}: ${errorText(err)}`);
   }
+  for (const selector of entry.anchors) feedbackEnd(selector, ok);
   render();
   sync();
 }
@@ -1551,6 +1671,7 @@ function render() {
     builtSignature = signature;
   }
   for (const system of systems) updateSystem(system);
+  for (const selector of feedback.keys()) paintFeedback(selector);
 
   const all = systems.flatMap((s) => s.zones);
   const parts = [t('roomsOn', { on: all.filter((z) => z.on === 1).length, total: all.length })];
@@ -1579,7 +1700,7 @@ function systemHtml(system, labelled) {
           const what = escapeHtml(t(target.label));
           return `
           <div class="target" data-field="${target.field}">
-            <span class="target-label">${what}</span>
+            <span class="target-label"><span class="fb" aria-hidden="true"></span>${what}</span>
             <div class="stepper">
               <button class="step" data-act="step" data-key="${key}" data-field="${target.field}" data-dir="-1" aria-label="${escapeHtml(t('lower', { room: zoneName(zone), what: t(target.label) }))}">${icon('minus')}</button>
               <span class="step-value" aria-live="polite"></span>
@@ -1592,7 +1713,7 @@ function systemHtml(system, labelled) {
         typeof zone.sleep === 'number'
           ? `
         <div class="timer">
-          <span class="timer-label">${icon('timer')}${escapeHtml(t('timer'))}</span>
+          <span class="timer-label">${icon('timer')}${escapeHtml(t('timer'))}<span class="fb" aria-hidden="true"></span></span>
           <div class="seg seg-plain" role="group" aria-label="${escapeHtml(t('timerFor', { room: zoneName(zone) }))}">${timerOptions('sleep', `data-key="${key}"`)}</div>
         </div>`
           : '';
@@ -1603,6 +1724,7 @@ function systemHtml(system, labelled) {
             <h3 class="zone-name">${name}</h3>
             <p class="zone-state"><span class="dot"></span><span class="zone-state-text"></span></p>
           </div>
+          <span class="fb" aria-hidden="true"></span>
           <button class="switch" role="switch" data-act="power" data-key="${key}" aria-checked="false" aria-label="${escapeHtml(t('power', { room: zoneName(zone) }))}"><span class="switch-track"></span></button>
         </div>
         <p class="alert" role="alert"></p>
@@ -1620,9 +1742,9 @@ function systemHtml(system, labelled) {
     <section class="system" data-system="${system.id}">
       ${labelled ? `<h2 class="system-title">${escapeHtml(t('system', { n: system.id }))}</h2>` : ''}
       <div class="controls">
-        ${system.hasUserMode ? `<div class="control"><h2 class="section-label">${escapeHtml(t('userMode'))}</h2><div class="seg seg-user" role="group" aria-label="${escapeHtml(t('userMode'))}">${userModes}</div></div>` : ''}
-        <div class="control"><h2 class="section-label">${escapeHtml(t('acMode'))}</h2><div class="seg seg-mode" role="group" aria-label="${escapeHtml(t('acMode'))}">${modes}</div></div>
-        ${system.hasTimer ? `<div class="control"><h2 class="section-label">${escapeHtml(t('timerAll'))}</h2><div class="seg seg-row" role="group" aria-label="${escapeHtml(t('timerAll'))}">${timerOptions('sleep-all', `data-system="${system.id}"`)}</div></div>` : ''}
+        ${system.hasUserMode ? `<div class="control" data-control="user-mode"><h2 class="section-label">${escapeHtml(t('userMode'))}<span class="fb" aria-hidden="true"></span></h2><div class="seg seg-user" role="group" aria-label="${escapeHtml(t('userMode'))}">${userModes}</div></div>` : ''}
+        <div class="control" data-control="mode"><h2 class="section-label">${escapeHtml(t('acMode'))}<span class="fb" aria-hidden="true"></span></h2><div class="seg seg-mode" role="group" aria-label="${escapeHtml(t('acMode'))}">${modes}</div></div>
+        ${system.hasTimer ? `<div class="control" data-control="sleep-all"><h2 class="section-label">${escapeHtml(t('timerAll'))}<span class="fb" aria-hidden="true"></span></h2><div class="seg seg-row" role="group" aria-label="${escapeHtml(t('timerAll'))}">${timerOptions('sleep-all', `data-system="${system.id}"`)}</div></div>` : ''}
       </div>
       <p class="alert system-alert" role="alert"></p>
       <div class="zones">${cards}</div>
@@ -1785,6 +1907,7 @@ function reconnect() {
   for (const entry of queued.values()) clearTimeout(entry.timer);
   queued.clear();
   optimistic.clear();
+  clearFeedback();
   zones = null;
   systemInfo = [];
   loadError = null;
@@ -2257,6 +2380,9 @@ document.addEventListener('click', (event) => {
   }
   if (!zones) return;
   const systems = groupSystems();
+  // Where each kind of change shows how it went.
+  const controlAnchor = (system, name) => `.system[data-system="${system.id}"] .control[data-control="${name}"]`;
+  const zoneAnchor = (zone, part) => `.zone[data-key="${zoneKey(zone)}"] ${part}`;
 
   if (act === 'mode' || act === 'user-mode' || act === 'sleep-all') {
     const system = systems.find((s) => String(s.id) === el.dataset.system);
@@ -2265,21 +2391,23 @@ document.addEventListener('click', (event) => {
       // The Airzone has no system-wide timer, so set it on each room that is on.
       const minutes = Number(el.dataset.value);
       for (const zone of system.zones) {
-        if (zone.on === 1 && typeof zone.sleep === 'number' && zone.sleep !== minutes) change(zoneTarget(zone), { sleep: minutes });
+        if (zone.on === 1 && typeof zone.sleep === 'number' && zone.sleep !== minutes) {
+          change(zoneTarget(zone), { sleep: minutes }, 0, [controlAnchor(system, 'sleep-all'), zoneAnchor(zone, '.timer')]);
+        }
       }
       return;
     }
     const code = Number(el.dataset.code);
     if (act === 'user-mode') {
       if (system.info.user_mode === code) return;
-      change({ key: String(system.id), ids: { systemID: system.id }, name: t('userMode') }, { user_mode: code });
+      change({ key: String(system.id), ids: { systemID: system.id }, name: t('userMode') }, { user_mode: code }, 0, [controlAnchor(system, 'user-mode')]);
       return;
     }
     if (system.master.mode === code) return;
     // Show the new mode on every room of the system straight away.
     const until = Date.now() + OPTIMISTIC_HOLD_MS + 1500;
     for (const zone of system.zones) if (zone !== system.master) setOptimistic(zoneKey(zone), 'mode', code, until);
-    change({ key: zoneKey(system.master), ids: { systemID: system.id, zoneID: system.master.zoneID }, name: t('acMode') }, { mode: code });
+    change({ key: zoneKey(system.master), ids: { systemID: system.id, zoneID: system.master.zoneID }, name: t('acMode') }, { mode: code }, 0, [controlAnchor(system, 'mode')]);
     return;
   }
 
@@ -2288,10 +2416,10 @@ document.addEventListener('click', (event) => {
   const target = zoneTarget(zone);
 
   if (act === 'power') {
-    change(target, { on: zone.on === 1 ? 0 : 1 });
+    change(target, { on: zone.on === 1 ? 0 : 1 }, 0, [zoneAnchor(zone, '.zone-head')]);
   } else if (act === 'sleep') {
     const minutes = Number(el.dataset.value);
-    if (zone.on === 1 && zone.sleep !== minutes) change(target, { sleep: minutes });
+    if (zone.on === 1 && zone.sleep !== minutes) change(target, { sleep: minutes }, 0, [zoneAnchor(zone, '.timer')]);
   } else if (act === 'step') {
     const setting = targetsFor(zone).find((x) => x.field === el.dataset.field);
     if (!setting) return;
@@ -2299,7 +2427,7 @@ document.addEventListener('click', (event) => {
     const { min, max } = limits(zone, setting);
     const stepped = Math.round((zone[setting.field] + Number(el.dataset.dir) * step) / step) * step;
     const next = Math.round(Math.min(max, Math.max(min, stepped)) * 10) / 10;
-    if (next !== zone[setting.field]) change(target, { [setting.field]: next }, SETPOINT_DEBOUNCE_MS);
+    if (next !== zone[setting.field]) change(target, { [setting.field]: next }, SETPOINT_DEBOUNCE_MS, [zoneAnchor(zone, `.target[data-field="${setting.field}"]`)]);
   }
 });
 

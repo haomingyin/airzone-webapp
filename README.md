@@ -10,6 +10,7 @@ It is a single static HTML file with no backend of its own. It talks to the [Air
 - **User mode**: Stop, Comfort, Eco, Night, Away, Vacation (Airzone's `user_mode`). Stop turns the whole system off.
 - **AC mode**: the modes the system offers, such as Auto, Cool, Heat, Dry. It is shared by all rooms of a system.
 - **Sync heart**: an empty grey heart that fills with red until the next sync is due, every 10 seconds while the app is on screen (3 to 60 seconds, chosen in Settings). It beats once when the sync succeeds and starts again from empty. It stays grey while the AC can't be reached. Tap it to sync now.
+- **Feedback on every change**: the control you used shows a spinner beside its label while the change is on its way, then a green tick with a ring, or a red cross with a shake if it failed. A failed change goes back to the old value and says why.
 - **Timers**: a 30, 60 or 90 minute timer per room (Airzone's sleep timer; the room turns itself off when it runs out), plus one control that sets it on every room that is on.
 - **Profiles**: named AC server addresses, for example one for home Wi-Fi and one for remote access. The home page has a dropdown at the top right, under the settings button, to switch profile or add another.
 - **Settings**: profiles, title, sync frequency, language, theme. Saved in the browser only.
@@ -36,7 +37,7 @@ Two browser rules decide this, not the app. Both were checked against an Airzone
 | `https://` (GitHub Pages on `github.io`) | any `http://` address | Blocked by the browser |
 | `https://` | an `https://` address that passes requests to the relay | Full control |
 
-When a change is blocked, the app says "View only" instead of failing silently.
+When a change is blocked, the control shows the red cross and the app says "View only" instead of failing silently.
 
 ## Simplest setup with full control (home Wi-Fi)
 
