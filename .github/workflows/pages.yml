@@ -1,0 +1,52 @@
+name: Publish to GitHub Pages
+
+# Publishes the app's static files on every push to main.
+# One-time setup: repository Settings -> Pages -> Source: "GitHub Actions".
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Let a running deployment finish; queue at most the newest one behind it.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Check that Pages is set to deploy from GitHub Actions
+        uses: actions/configure-pages@v6
+
+      # Only the app itself is published, not relay.js or the docs.
+      - name: Collect the app's files
+        run: |
+          mkdir _site
+          cp index.html manifest.webmanifest icon-180.png icon-512.png _site/
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

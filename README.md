@@ -55,7 +55,11 @@ Options:
 
 ## Hosting the page on GitHub Pages
 
-Turn on GitHub Pages for this repository (deploy from the branch root). Because of rule 2 above, pick one:
+The workflow in `.github/workflows/pages.yml` publishes the app on every push to `main` (it can also be run by hand from the Actions tab). It publishes only `index.html`, the manifest and the icons.
+
+One-time setup: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**. The site then appears at `https://<your-user>.github.io/airzone-webapp/`.
+
+On that `https://` address the app loads, and `demo` works, but because of rule 2 above it cannot reach an `http://` AC server. To use it with a real system, pick one:
 
 - Use a custom domain and turn off "Enforce HTTPS", so the page opens over `http://` and can reach the relay on your network.
 - Keep `https://` and give the relay an `https://` address with a real certificate (a reverse proxy or tunnel in front of it), then use that as the AC server address.
