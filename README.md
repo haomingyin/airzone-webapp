@@ -72,7 +72,7 @@ Any reverse proxy can stand in for `relay.js` if it answers `OPTIONS` with a 2xx
 
 Open Settings with the button at the top right.
 
-- **Profiles**: pick the one in use, add one, or delete the selected one. Each has:
+- **Profiles**: pick the one in use, add one, or delete any of them with the bin button on its row. Deleting the only profile starts over with the default one. Each has:
   - **Name**: shown in the dropdown. Empty shows as "Home".
   - **Host**: the Airzone box or the relay, for example `192.168.50.10`. The host `demo` shows fake rooms without touching any AC.
   - **Port** (optional): empty means 3000, or 443 when HTTPS is on.
