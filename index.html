@@ -393,6 +393,8 @@
   .targets { flex: none; display: flex; flex-direction: column; gap: 10px; margin-left: auto; }
   .target { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   .target-label { font-size: 13px; font-weight: 600; color: var(--muted); padding-right: 4px; }
+  .target-range { margin-left: 6px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .target-range:empty { display: none; }
   .stepper { display: flex; align-items: center; border-radius: 26px; background: var(--control); }
   .step { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: var(--text); }
   .step svg { width: 22px; height: 22px; }
@@ -2095,7 +2097,7 @@ function systemHtml(system, labelled) {
           const what = escapeHtml(t(target.label));
           return `
           <div class="target" data-field="${target.field}">
-            <span class="target-label"><span class="fb" aria-hidden="true"></span>${what}</span>
+            <span class="target-label"><span class="fb" aria-hidden="true"></span>${what}<span class="target-range"></span></span>
             <div class="stepper">
               <button class="step" data-act="step" data-key="${key}" data-field="${target.field}" data-dir="-1" aria-label="${escapeHtml(t('lower', { room: zoneName(zone), what: t(target.label) }))}">${icon('minus')}</button>
               <span class="step-value" aria-live="polite"></span>
@@ -2190,6 +2192,8 @@ function updateSystem(system) {
       const value = zone[target.field];
       const { min, max } = limits(zone, target);
       setText(row.querySelector('.step-value'), formatTemp(value));
+      // The range this target can be set within, which follows the AC mode.
+      setText(row.querySelector('.target-range'), Number.isFinite(min) && Number.isFinite(max) ? `${formatTemp(min).slice(0, -1)}–${formatTemp(max)}` : '');
       row.querySelector('[data-dir="-1"]').disabled = value <= min;
       row.querySelector('[data-dir="1"]').disabled = value >= max;
     }

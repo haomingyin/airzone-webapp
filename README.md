@@ -6,7 +6,7 @@ It is a single static HTML file with no backend of its own. It talks to the [Air
 
 ## What it does
 
-- **Rooms**: on or off, current temperature, humidity, target temperature, and whether the room is actively cooling or heating. Power switch and target temperature per room.
+- **Rooms**: on or off, current temperature, humidity, target temperature, and whether the room is actively cooling or heating. Power switch and target temperature per room. Beside each target is the range it can be set within, which follows the AC mode (for example 18–30° in Cool and 15–30° in Heat).
 - **User mode**: Stop, Comfort, Eco, Night, Away, Vacation (Airzone's `user_mode`). Stop turns the whole system off.
 - **AC mode**: the modes the system offers, such as Auto, Cool, Heat, Dry. It is shared by all rooms of a system.
 - **Fan speed**: Low, Medium, High, or whatever speeds the system offers (Airzone's `speed`, set through the zone that lists `speed_values`, normally the master zone). Hidden when the system offers no choice.
@@ -146,8 +146,10 @@ In the Auth0 application (type **Single Page Application**):
 | Allowed Logout URLs | The same address |
 | Allowed Web Origins and Allowed Origins (CORS) | The app's origin, for example `https://airzone.example.com` |
 | Refresh Token Rotation | On |
+| Rotation Overlap Period | A few seconds (optional). Lets a renewal be retried when its answer was lost on a bad connection, instead of ending the login |
+| Advanced Settings → Grant Types | Authorization Code and Refresh Token |
 
-In the Auth0 API whose identifier is the profile's **API audience**: define the scopes the proxy asks for, and turn on **Allow Offline Access**. Without refresh tokens the login only lasts as long as one access token, and the app asks to log in again.
+In the Auth0 API whose identifier is the profile's **API audience**: define the scopes the proxy asks for, and turn on **Allow Offline Access**. Without refresh tokens the login only lasts as long as one access token, and the app asks to log in again. With them, the login lasts as long as Auth0's refresh token lifetime (30 days unless changed), after which the app asks to log in again.
 
 The app always requests `openid email offline_access` plus the profile's **Scopes**. The email is only shown in Settings.
 
