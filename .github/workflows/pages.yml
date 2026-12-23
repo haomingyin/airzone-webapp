@@ -32,6 +32,16 @@ jobs:
           mkdir _site
           cp index.html manifest.webmanifest icon-180.png icon-512.png _site/
 
+      # The home page shows v<version>+build.<stamp>; the stamp is the time of
+      # this run in UTC, year to second.
+      - name: Stamp the build time into the page
+        run: |
+          stamp="$(date -u +%Y%m%d%H%M%S)"
+          grep -q "const BUILD_STAMP = '@BUILD_STAMP@';" _site/index.html
+          sed -i "s/const BUILD_STAMP = '@BUILD_STAMP@';/const BUILD_STAMP = '${stamp}';/" _site/index.html
+          grep -q "const BUILD_STAMP = '${stamp}';" _site/index.html
+          echo "Build ${stamp}"
+
       - name: Upload the site
         uses: actions/upload-pages-artifact@v5
         with:

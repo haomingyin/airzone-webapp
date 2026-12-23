@@ -62,6 +62,8 @@ Options:
 
 The workflow in `.github/workflows/pages.yml` publishes the app on every push to `main` (it can also be run by hand from the Actions tab). It publishes only `index.html`, the manifest and the icons.
 
+The bottom of the home page shows the version in use, for example `v1.0.1+build.20261223101500`. The number after `build.` is the time the workflow published that copy (UTC, year to second), so it changes with every publish. The version itself is `APP_VERSION` in `index.html`. A copy that the workflow did not publish, such as the one `relay.js` serves, shows `build.dev`.
+
 One-time setup: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**. The site then appears at `https://<your-user>.github.io/airzone-webapp/`.
 
 On that `https://` address the app loads, and `demo` works, but because of rule 2 above it cannot reach an `http://` AC server. To use it with a real system, pick one:

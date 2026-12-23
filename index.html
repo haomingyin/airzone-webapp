@@ -455,6 +455,15 @@
   footer .seg-plain { width: 190px; }
   footer .seg-plain .opt { min-height: 40px; }
   .footer-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--cool); }
+  .version {
+    flex: 1 1 100%;
+    margin: 0;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12px;
+    text-align: center;
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
 
   /* Settings */
   .back { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px 0 0; color: var(--cool); font-size: 17px; }
@@ -719,6 +728,13 @@
 const DEFAULT_SERVER = 'http://192.168.50.10:3000';
 const AIRZONE_PORT = '3000';
 const STORAGE_KEY = 'climate.settings';
+// The version shown at the bottom of the home page: v1.0.1+build.20261223101500.
+// The build part is the time the site was published (UTC, year to second),
+// written into BUILD_STAMP by the Pages workflow. A copy that was not
+// published that way, such as one served by relay.js, shows "dev".
+const APP_VERSION = '1.0.1';
+const BUILD_STAMP = '@BUILD_STAMP@';
+const versionText = `v${APP_VERSION}+build.${/^\d{14}$/.test(BUILD_STAMP) ? BUILD_STAMP : 'dev'}`;
 // Logins (Auth0 tokens per profile, and a login under way) are kept apart from
 // the settings, also in localStorage only.
 const AUTH_STORAGE_KEY = 'climate.auth';
@@ -2002,6 +2018,7 @@ function renderAll(keepTyped = false) {
         <button class="opt" data-act="lang" data-value="zh" aria-pressed="${settings.lang === 'zh'}">中文</button>
       </div>
       <a class="footer-link" href="#settings">${escapeHtml(t('settings'))}</a>
+      <p class="version">${escapeHtml(versionText)}</p>
     </footer>`;
   if (connection === 'ok') beat(true);
   render();
