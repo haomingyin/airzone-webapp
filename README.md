@@ -84,6 +84,7 @@ Open Settings with the button at the top right.
   - **Use HTTPS**: for an address behind a certificate.
   - **System ID** and **Zone ID**: what the health check asks the AC for, both 1 unless changed. Every room of that system is shown whichever zone is set. Zone 0 means all zones.
   - **Require login**: off unless changed. When on, the profile also has an **Auth0 domain**, **Client ID**, **API audience** and **Scopes**, and shows who is signed in with a **Log in** or **Log out** button.
+  - **Outdoor weather**: where the AC is. Search for an address, suburb or postcode, or press **Use my location**, to show the outdoor weather panel on the main page for the selected profile. The switch beside **Outdoor weather** turns it off: the panel is hidden and no weather is requested, and the location is kept for when it is switched on again. See [Outdoor weather](#outdoor-weather). This is saved as soon as you pick a place, without **Save profile**.
 
   A profile's fields are stored when you press **Save profile**, which can be pressed once a field has changed. The settings below it are saved as soon as you change them.
 - **Title**: the name shown at the top and on the home screen. Empty shows as "Airzone".
@@ -102,6 +103,16 @@ http://192.168.50.7:8080/?server=192.168.50.7:8080&name=Home
 ```
 
 A System ID or Zone ID other than 1 is added as `&system=2` or `&zone=3`, and a profile with login adds its login settings (`&auth0=`, `&client=`, `&audience=`, `&scope=`), never a token. Opening it, or scanning the QR code, adds that profile on the phone and switches to it. If a profile with the same address already exists, it is selected instead. A link is applied once per distinct value, so a change made later in Settings is not undone when the same link or home screen icon is opened again.
+
+### Outdoor weather
+
+A profile with a weather location shows one row above the controls: the sky, the temperature now, what it feels like, and today's low and high. Tapping the row opens the next five hours and the time of the last update; tapping again closes it. A profile without a location shows no panel.
+
+- The weather comes from [Open-Meteo](https://open-meteo.com/), which needs no key or account. These are the only things the app sends to third parties: the saved position goes to Open-Meteo, and the text typed into the search goes to OpenStreetMap. **Use my location** is rounded to about 10 km and only works on an `https://` page.
+- One search box takes an address, a suburb or a postcode. It is looked up with OpenStreetMap's free search ([Nominatim](https://nominatim.org/)), in Australia first (`DEFAULT_COUNTRY` in `index.html`); **Search all countries** under the results repeats it worldwide. Only the suburb or town, its postcode and country, and its position rounded to about 1 km are saved from the match you pick, so a typed street address is never stored or put in the link.
+- The weather is loaded separately from the AC, so a slow or failed answer never holds up the rooms. The last answer is kept in the browser and shown straight away the next time the app opens.
+- It is asked for again every 30 minutes while the app is on screen, and not at all in the background. After a failure the old numbers stay, the update time says "refresh failed", and the app tries again after 5 minutes.
+- The location belongs to the profile and should be where the AC is. It is part of the profile's share link, so every phone that adds the profile shows the same weather. A place with a postcode travels as `&country=AU&postcode=2000` (plus `&place=` for the suburb), and the phone that opens the link looks up where that is on its first weather request; a link written by hand needs only those two. Any other place travels as `&country=`, `&place=`, `&lat=`, `&lon=`.
 
 ### Where settings are kept
 

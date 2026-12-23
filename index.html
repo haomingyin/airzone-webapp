@@ -228,6 +228,44 @@
     overflow-wrap: anywhere;
   }
 
+  .weather[hidden] { display: none; }
+  .weather { margin: 0 0 14px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow); overflow: hidden; }
+  .weather-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 10px 8px 14px; background: none; color: inherit; text-align: left; }
+  .weather-row > svg:first-child { flex: none; width: 26px; height: 26px; color: var(--heat); }
+  .weather-chev { flex: none; width: 16px; height: 16px; color: var(--muted); transition: transform 0.2s; }
+  .weather-row[aria-expanded="true"] .weather-chev { transform: rotate(180deg); }
+  .weather-more { padding: 0 14px 12px; }
+  .weather-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--muted); }
+  .weather-updated { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+  .weather-credit { display: block; margin-top: 10px; font-size: 11px; color: var(--muted); text-align: right; }
+  .weather-row[data-empty] > svg:first-child { color: var(--muted); }
+  .weather-row[data-empty] .weather-text { font-size: 14px; color: var(--muted); }
+  .weather-fields { margin-top: 12px; }
+  .weather-fields[hidden] { display: none; }
+  .place-now { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
+  .place-now b { color: var(--text); }
+  .place-search { display: flex; gap: 8px; }
+  .place-search input { flex: 1 1 auto; min-width: 0; }
+  .place-search .btn { flex: none; }
+  .place-results { display: grid; gap: 6px; margin-top: 10px; }
+  .place-results:empty { display: none; }
+  .place-results .btn.text { min-height: 44px; padding: 0 4px; color: var(--cool); }
+  .place-results .btn:not(.text) { justify-content: flex-start; width: 100%; height: auto; min-height: 44px; padding: 8px 14px; white-space: normal; text-align: left; font-weight: 500; }
+  .place-results small { display: block; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; }
+  .weather-hours { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 10px; text-align: center; }
+  .weather-hour { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+  .weather-hour svg { width: 20px; height: 20px; }
+  .weather-hour b { font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .weather-temp { flex: none; font-size: 24px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .weather-text { flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.25; }
+  .weather-cond { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .weather-feels { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .weather-range { flex: 0 0 32%; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .weather-range .low { color: var(--cool); }
+  .weather-range .high { color: var(--heat); }
+  .weather-bar { position: relative; flex: 1 1 auto; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--cool), #f2b705, var(--heat)); }
+  .weather-bar i { position: absolute; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--card); border: 3px solid var(--text); box-sizing: border-box; }
+
   .banner {
     margin: 0 0 16px;
     padding: 12px 14px;
@@ -761,6 +799,30 @@ const I18N = {
     demo: 'Demo',
     syncNow: 'Sync now',
     refreshed: 'Rooms refreshed',
+    outdoor: 'Outdoor',
+    weatherLoading: 'Loading weather…',
+    weatherUnavailable: 'Weather unavailable · tap to retry',
+    updatedAt: 'Updated {time}',
+    refreshFailed: 'refresh failed',
+    weatherCredit: 'Weather data by Open-Meteo.com',
+    myLocation: 'My location',
+    weatherFor: 'Outdoor weather',
+    weatherOff: 'No location set yet, so no weather is shown.',
+    weatherPlace: 'Showing weather for {place}.',
+    citySearch: 'Address, suburb or postcode',
+    searchEverywhere: 'Search all countries',
+    search: 'Search',
+    searching: 'Searching…',
+    noPlaces: 'No places found.',
+    searchFailed: "Couldn't search. Check the connection and try again.",
+    useMyLocation: 'Use my location',
+    locating: 'Finding your location…',
+    locationNeedsHttps: 'The browser only shares your location on an https:// page. Search for a city instead.',
+    locationDenied: "Couldn't get your location. Allow location access, or search for a city instead.",
+    weatherHint: 'Set this to where the AC is. What you type is sent to OpenStreetMap to find the place; only its suburb, postcode and rough position are saved, as soon as you pick it, and included in the link below. The position is sent to Open-Meteo to get the weather, about twice an hour while the app is open.',
+    feelsLike: 'Feels like {temp}',
+    todayRange: 'Today {low} to {high}',
+    sky: { sunny: 'Sunny', night: 'Clear', partly: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' },
     settings: 'Settings',
     back: 'Back',
     acServer: 'AC server',
@@ -875,6 +937,30 @@ const I18N = {
     demo: '演示',
     syncNow: '立即同步',
     refreshed: '房间状态已刷新',
+    outdoor: '室外',
+    weatherLoading: '正在加载天气…',
+    weatherUnavailable: '无法获取天气 · 点按重试',
+    updatedAt: '更新于 {time}',
+    refreshFailed: '刷新失败',
+    weatherCredit: '天气数据来自 Open-Meteo.com',
+    myLocation: '我的位置',
+    weatherFor: '室外天气',
+    weatherOff: '尚未设置位置，暂不显示天气。',
+    weatherPlace: '正在显示 {place} 的天气。',
+    citySearch: '地址、城区或邮编',
+    searchEverywhere: '搜索所有国家',
+    search: '搜索',
+    searching: '正在搜索…',
+    noPlaces: '没有找到地点。',
+    searchFailed: '无法搜索。请检查网络后重试。',
+    useMyLocation: '使用我的位置',
+    locating: '正在获取位置…',
+    locationNeedsHttps: '浏览器只在 https:// 页面上提供位置。请改为搜索城市。',
+    locationDenied: '无法获取位置。请允许访问位置，或改为搜索城市。',
+    weatherHint: '请设置为空调所在的位置。输入的内容会发送给 OpenStreetMap 以查找地点；选择后只会立即保存城区、邮编和大致位置，并包含在下方的链接中。应用打开时，大约每小时两次把位置发送给 Open-Meteo 以获取天气。',
+    feelsLike: '体感 {temp}',
+    todayRange: '今天 {low} 至 {high}',
+    sky: { sunny: '晴', night: '晴', partly: '多云', cloudy: '阴', fog: '雾', rain: '雨', snow: '雪', storm: '雷暴' },
     settings: '设置',
     back: '返回',
     acServer: '空调服务器',
@@ -1056,7 +1142,7 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 const ADD_PROFILE_OPTION = '+add';
 
 // Everything is kept in localStorage only, with no expiry:
-//   { profiles: [{ id, name, server, system, zone, auth }], active, lang, theme, title, sync, urlServer }
+//   { profiles: [{ id, name, server, system, zone, auth, weather, weatherOff }], active, lang, theme, title, sync, urlServer }
 // A profile is a named AC server address, plus the system and zone the health
 // check asks for (both 1 unless changed). An empty name shows as "Home".
 // A system or zone ID typed in Settings or given in a link: a whole number from
@@ -1089,7 +1175,27 @@ function parseAuth(input) {
 function authKey(auth) {
   return auth ? [auth.domain, auth.clientId, auth.audience, auth.scope].join('|') : '';
 }
-const newProfile = (name, server, system = 1, zone = 1, auth = null) => ({ id: newId(), name, server, system, zone, auth });
+// Where a profile's outdoor weather is for, or null when it shows none:
+// { name, lat, lon, country, postcode }. An empty name is the phone's own
+// location; the country is the two-letter code it was searched in. A place given as a country and postcode (from a link) has no
+// coordinates until the first weather request looks them up.
+function parseWeatherPlace(input) {
+  if (!input || typeof input !== 'object') return null;
+  const country = /^[A-Za-z]{2}$/.test(String(input.country ?? '')) ? String(input.country).toUpperCase() : '';
+  const postcode = /^[A-Za-z0-9][A-Za-z0-9 -]{1,9}$/.test(String(input.postcode ?? '').trim()) ? String(input.postcode).trim().toUpperCase() : '';
+  const coded = Boolean(country && postcode);
+  const { lat, lon } = input;
+  const located = typeof lat === 'number' && typeof lon === 'number' && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+  if (!located && !coded) return null;
+  return {
+    name: typeof input.name === 'string' ? input.name.trim().slice(0, 60) : '',
+    lat: located ? lat : null,
+    lon: located ? lon : null,
+    country,
+    postcode: coded ? postcode : '',
+  };
+}
+const newProfile = (name, server, system = 1, zone = 1, auth = null) => ({ id: newId(), name, server, system, zone, auth, weather: null, weatherOff: false });
 
 function loadSettings() {
   const result = {
@@ -1114,6 +1220,8 @@ function loadSettings() {
           system: parseId(item.system, 1) ?? 1,
           zone: parseId(item.zone, 0) ?? 1,
           auth: parseAuth(item.auth),
+          weather: parseWeatherPlace(item.weather),
+          weatherOff: item.weatherOff === true,
         });
       }
     } else if (normalizeServer(stored.server)) {
@@ -1170,22 +1278,32 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
     : null;
   let token = name ? `${fromLink}|${name}` : fromLink;
   if (system !== 1 || zone !== 1) token += `|${system}.${zone}`;
+  const weather = parseWeatherPlace({
+    name: params.get('place') || '',
+    lat: params.get('lat') ? Number(params.get('lat')) : null,
+    lon: params.get('lon') ? Number(params.get('lon')) : null,
+    country: params.get('country'),
+    postcode: params.get('postcode'),
+  });
   if (auth) token += `|${authKey(auth)}`;
+  if (weather) token += `|${weather.country}/${weather.postcode}/${weather.lat},${weather.lon}/${weather.name}`;
   if (token === settings.urlServer) return;
   const server = normalizeServer(fromLink);
   if (!server) return;
   settings.urlServer = token;
   let profile = settings.profiles.find((p) => p.server === server && p.system === system && p.zone === zone && authKey(p.auth) === authKey(auth));
   const only = settings.profiles.length === 1 ? settings.profiles[0] : null;
-  if (!profile && only && only.server === DEFAULT_SERVER && !only.name) {
+  if (!profile && only && only.server === DEFAULT_SERVER && !only.name && !only.weather) {
     // Nothing has been set up yet: the link configures the starting profile.
-    Object.assign(only, { server, system, zone, auth });
+    Object.assign(only, { server, system, zone, auth, weather });
     profile = only;
   } else if (!profile) {
     profile = newProfile(name || displayServer(server), server, system, zone, auth);
+    profile.weather = weather;
     settings.profiles.push(profile);
   }
   if (name && !profile.name) profile.name = name;
+  if (weather && !profile.weather) profile.weather = weather;
   settings.active = profile.id;
   saveSettings();
 })();
@@ -1202,7 +1320,11 @@ function shareLink() {
   const login = auth
     ? `&auth0=${encodeURIComponent(auth.domain)}&client=${encodeURIComponent(auth.clientId)}&audience=${encodeURIComponent(auth.audience)}${auth.scope ? `&scope=${encodeURIComponent(auth.scope)}` : ''}`
     : '';
-  return `${location.origin}${location.pathname}?server=${address}${name ? `&name=${encodeURIComponent(name)}` : ''}${ids}${login}`;
+  // A postcode place travels as its country and postcode; any other as its coordinates.
+  const place = profile.weather;
+  const named = place && place.name ? `&place=${encodeURIComponent(place.name)}` : '';
+  const weather = !place ? '' : place.postcode ? `&country=${place.country}&postcode=${encodeURIComponent(place.postcode)}${named}` : `${place.country ? `&country=${place.country}` : ''}${named}&lat=${place.lat}&lon=${place.lon}`;
+  return `${location.origin}${location.pathname}?server=${address}${name ? `&name=${encodeURIComponent(name)}` : ''}${ids}${login}${weather}`;
 }
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1226,7 +1348,7 @@ const ICONS = {
   away: '<path d="M13.5 4H19v16h-5.5M3.5 12h10M10 8.5l3.5 3.5-3.5 3.5"/>',
   night: '<path d="M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z"/>',
   eco: '<path d="M5 19.5C4 11 9.5 5 19.5 4.5c.5 10-5 15.5-14.5 15z"/><path d="M5 19.5c2.5-5 5.5-8 9.5-10"/>',
-  vacation: '<path d="M4 8.5h16V19H4zM9 8.5V5.5h6v3M4 13h16"/>',
+  vacation: '<path d="M13 20.5c.4-4-.1-7.3-1.6-10.5"/><path d="M11.4 10C9.6 7.8 6.6 7.4 3.8 9.2M11.4 10C10.6 7 8 5 4.8 5.2M11.4 10c1.2-3.2 4.4-4.9 8-4M11.4 10c3-1.2 6.2-.3 8.4 2.6"/><path d="M6.5 20.5h12"/>',
   timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.6 1.8M9.5 2.5h5"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10 10.5v5.5M14 10.5v5.5"/>',
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5"/>',
@@ -1234,6 +1356,13 @@ const ICONS = {
   plus: '<path d="M5 12h14M12 5v14"/>',
   sliders: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>',
   chevron: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+  sunny: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/>',
+  partly: '<path d="M9 3v1.6M3.4 5.4l1.1 1.1M2 11h1.6M14.6 5.4l-1.1 1.1"/><path d="M5.6 12.4A3.8 3.8 0 0 1 12.6 9"/><path d="M8.5 20h8.3a3.7 3.7 0 0 0 .5-7.4 5 5 0 0 0-9.6 1.2A3.1 3.1 0 0 0 8.5 20z"/>',
+  cloudy: '<path d="M7 19h10a4.2 4.2 0 0 0 .6-8.4 5.8 5.8 0 0 0-11.1 1.4A3.5 3.5 0 0 0 7 19z"/>',
+  rain: '<path d="M7 15h10a4.2 4.2 0 0 0 .6-8.4A5.8 5.8 0 0 0 6.5 8 3.5 3.5 0 0 0 7 15z"/><path d="M8.5 18.5l-1 2.5M12.5 18.5l-1 2.5M16.5 18.5l-1 2.5"/>',
+  snow: '<path d="M7 15h10a4.2 4.2 0 0 0 .6-8.4A5.8 5.8 0 0 0 6.5 8 3.5 3.5 0 0 0 7 15z"/><path d="M8 19h.01M12 19h.01M16 19h.01M10 21.5h.01M14 21.5h.01"/>',
+  storm: '<path d="M7 15h10a4.2 4.2 0 0 0 .6-8.4A5.8 5.8 0 0 0 6.5 8 3.5 3.5 0 0 0 7 15z"/><path d="M12.5 13.5 10 18h3.5L11.5 22"/>',
+  fog: '<path d="M7 13h10a4.2 4.2 0 0 0 .6-8.4A5.8 5.8 0 0 0 6.5 6 3.5 3.5 0 0 0 7 13z"/><path d="M4 17h16M7 20.5h10"/>',
   down: '<path d="M6 9.5 12 15.5l6-6"/>',
 };
 const icon = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
@@ -2046,6 +2175,7 @@ function renderAll(keepTyped = false) {
     </div>
     <div class="account-bar" id="account-bar" hidden></div>
     <div class="banner" id="banner" role="status" hidden></div>
+    <section class="weather" id="weather" aria-label="${escapeHtml(t('outdoor'))}" hidden></section>
     <main id="app"></main>
     <footer>
       <div class="seg seg-plain" role="group" aria-label="${escapeHtml(t('language'))}">
@@ -2056,7 +2186,227 @@ function renderAll(keepTyped = false) {
       <p class="version">${escapeHtml(versionText)}</p>
     </footer>`;
   if (connection === 'ok') beat(true);
+  paintWeather();
+  scheduleWeather();
   render();
+}
+
+// ------------------------------------------------------------- weather ---
+// Outdoor weather for the active profile's place, from Open-Meteo (no key).
+// It is loaded apart from the AC reads, so a slow or failed answer never holds
+// up the rooms: the panel shows the last answer kept in localStorage straight
+// away and replaces it when a new one arrives. Asked for again every 30
+// minutes, only while the page is on screen.
+const WEATHER_STORAGE_KEY = 'climate.weather';
+const WEATHER_REFRESH_MS = 30 * 60 * 1000;
+const WEATHER_RETRY_MS = 5 * 60 * 1000;
+const WEATHER_TIMEOUT_MS = 15000;
+// Places are found with OpenStreetMap's search (Nominatim): free, no key, at
+// most one request a second. It understands addresses, suburbs and postcodes.
+const DEFAULT_COUNTRY = 'AU';
+const PLACE_SEARCH = 'https://nominatim.openstreetmap.org/search';
+// The active profile's weather place, or null when it has none or its weather is switched off.
+const shownWeather = () => (activeProfile().weatherOff ? null : activeProfile().weather);
+const weatherKey = (place) => (place.lat === null ? `?${place.country}/${place.postcode}/${place.name}` : `${place.lat},${place.lon}`);
+const placeName = (place) => [place.name, place.postcode].filter(Boolean).join(' ') || t('myLocation');
+
+// Matches for a typed address, suburb or postcode, in `country` (two letters)
+// or everywhere when it is empty. Only what the weather needs is kept of each:
+// the suburb or town, its postcode and country, and where it is.
+async function findPlaces(text, country, limit, signal) {
+  const query = `format=jsonv2&addressdetails=1&limit=${limit}&accept-language=${settings.lang === 'zh' ? 'zh' : 'en'}${country ? `&countrycodes=${country.toLowerCase()}` : ''}&q=${encodeURIComponent(text)}`;
+  const response = await fetch(`${PLACE_SEARCH}?${query}`, { signal });
+  if (!response.ok) throw new Error(`search ${response.status}`);
+  const reply = await response.json();
+  const found = [];
+  for (const item of Array.isArray(reply) ? reply : []) {
+    const address = (item && item.address) || {};
+    const latitude = Number(item && item.lat);
+    const longitude = Number(item && item.lon);
+    const name = address.suburb || address.city_district || address.town || address.village || address.hamlet || address.city || address.municipality || address.county || address.state || item.name;
+    if (!name || !Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
+    found.push({
+      name: String(name),
+      postcode: String(address.postcode || ''),
+      country: String(address.country_code || '').toUpperCase(),
+      detail: String(item.display_name || ''),
+      latitude,
+      longitude,
+    });
+  }
+  return found;
+}
+const roundCoord = (value) => Math.round(value * 100) / 100;
+
+// { [weatherKey]: { at, data } }: the last answer for each place.
+let weatherCache = {};
+try {
+  const stored = JSON.parse(localStorage.getItem(WEATHER_STORAGE_KEY) || '{}');
+  if (stored && typeof stored === 'object') weatherCache = stored;
+} catch {
+  // Unreadable or blocked storage: start with nothing kept.
+}
+const weatherFailedAt = {};   // weatherKey -> when the last try failed
+let weatherInFlight = '';
+let weatherTimer = 0;
+let weatherOpen = false;
+
+function weatherEntry(place) {
+  const entry = place && weatherCache[weatherKey(place)];
+  return entry && typeof entry.at === 'number' && entry.data && typeof entry.data.now === 'number' && Array.isArray(entry.data.hours) ? entry : null;
+}
+
+// WMO weather code -> one of the icons and labels.
+function skyFor(code, day) {
+  if (code <= 1) return day ? 'sunny' : 'night';
+  if (code === 2) return day ? 'partly' : 'cloudy';
+  if (code === 3) return 'cloudy';
+  if (code === 45 || code === 48) return 'fog';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 95) return 'storm';
+  return 'rain';
+}
+
+function readWeather(reply) {
+  const current = reply && reply.current;
+  if (!current || typeof current.temperature_2m !== 'number') throw new Error('unexpected weather reply');
+  const hourly = reply.hourly || {};
+  const times = Array.isArray(hourly.time) ? hourly.time : [];
+  const hours = [{ at: null, sky: skyFor(current.weather_code, current.is_day !== 0), temp: current.temperature_2m }];
+  // Times are in the place's own time zone, written like 2026-12-24T15:00.
+  for (let i = times.findIndex((time) => time > current.time); i >= 0 && i < times.length && hours.length < 6; i += 1) {
+    if (typeof hourly.temperature_2m[i] !== 'number') break;
+    hours.push({ at: String(times[i]).slice(11, 16), sky: skyFor(hourly.weather_code[i], hourly.is_day[i] !== 0), temp: hourly.temperature_2m[i] });
+  }
+  const daily = reply.daily || {};
+  const low = Array.isArray(daily.temperature_2m_min) ? daily.temperature_2m_min[0] : null;
+  const high = Array.isArray(daily.temperature_2m_max) ? daily.temperature_2m_max[0] : null;
+  return {
+    sky: hours[0].sky,
+    now: current.temperature_2m,
+    feels: typeof current.apparent_temperature === 'number' ? current.apparent_temperature : null,
+    low: typeof low === 'number' ? Math.min(low, current.temperature_2m) : null,
+    high: typeof high === 'number' ? Math.max(high, current.temperature_2m) : null,
+    hours,
+  };
+}
+
+async function fetchWeather() {
+  const place = shownWeather();
+  if (!place || !onScreen()) return;
+  const started = weatherKey(place);
+  if (weatherInFlight === started) return;
+  weatherInFlight = started;
+  paintWeather();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WEATHER_TIMEOUT_MS);
+  try {
+    if (place.lat === null) {
+      // A country and postcode from a link: find where that is, once.
+      const places = await findPlaces(`${place.name} ${place.postcode}`.trim(), place.country, 1, controller.signal);
+      const match = places[0];
+      if (!match) throw new Error('unknown postcode');
+      Object.assign(place, { name: place.name || match.name, lat: roundCoord(match.latitude), lon: roundCoord(match.longitude) });
+      saveSettings();
+      if (weatherInFlight === started) weatherInFlight = weatherKey(place);
+    }
+    const key = weatherKey(place);
+    const query = `latitude=${place.lat}&longitude=${place.lon}&current=temperature_2m,apparent_temperature,weather_code,is_day&hourly=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2`;
+    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${query}`, { signal: controller.signal });
+    if (!response.ok) throw new Error(`weather ${response.status}`);
+    weatherCache[key] = { at: Date.now(), data: readWeather(await response.json()) };
+    delete weatherFailedAt[key];
+    delete weatherFailedAt[started];
+    // Keep only the places that profiles still use.
+    const used = new Set(settings.profiles.filter((p) => p.weather).map((p) => weatherKey(p.weather)));
+    for (const kept of Object.keys(weatherCache)) if (!used.has(kept)) delete weatherCache[kept];
+    try {
+      localStorage.setItem(WEATHER_STORAGE_KEY, JSON.stringify(weatherCache));
+    } catch {
+      // Storage refused: the answer lasts until the page closes.
+    }
+  } catch {
+    weatherFailedAt[weatherKey(place)] = Date.now();
+  } finally {
+    clearTimeout(timer);
+    if (weatherInFlight === started || weatherInFlight === weatherKey(place)) weatherInFlight = '';
+  }
+  paintWeather();
+  scheduleWeather();
+}
+
+// Sets the wait until the next weather request: none while off screen or
+// without a place, at once when nothing recent is kept.
+function scheduleWeather() {
+  clearTimeout(weatherTimer);
+  const place = shownWeather();
+  if (!place || !onScreen()) return;
+  const key = weatherKey(place);
+  if (weatherInFlight === key) return;
+  const entry = weatherEntry(place);
+  let due = entry ? entry.at + WEATHER_REFRESH_MS : 0;
+  if (weatherFailedAt[key]) due = Math.max(due, weatherFailedAt[key] + WEATHER_RETRY_MS);
+  weatherTimer = setTimeout(fetchWeather, Math.max(0, due - Date.now()));
+}
+
+function clockText(at) {
+  const when = new Date(at);
+  const sameDay = when.toDateString() === new Date().toDateString();
+  const locale = settings.lang === 'zh' ? 'zh-CN' : 'en-GB';
+  return when.toLocaleString(locale, sameDay ? { hour: '2-digit', minute: '2-digit' } : { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function weatherHtml(place) {
+  const entry = weatherEntry(place);
+  const key = weatherKey(place);
+  if (!entry) {
+    const failed = Boolean(weatherFailedAt[key]) && weatherInFlight !== key;
+    return `
+    <button class="weather-row" data-act="weather-retry" data-empty="1">
+      ${icon('cloudy')}
+      <span class="weather-text">${escapeHtml(t(failed ? 'weatherUnavailable' : 'weatherLoading'))}</span>
+    </button>`;
+  }
+  const w = entry.data;
+  const ranged = typeof w.low === 'number' && typeof w.high === 'number';
+  const at = ranged ? Math.min(100, Math.max(0, ((w.now - w.low) / Math.max(1, w.high - w.low)) * 100)) : 0;
+  const temp = (value) => formatTemp(Math.round(value));
+  const updated = `${t('updatedAt', { time: clockText(entry.at) })}${weatherFailedAt[key] ? ` · ${t('refreshFailed')}` : ''}`;
+  return `
+    <button class="weather-row" data-act="weather" aria-expanded="${weatherOpen}" aria-controls="weather-more">
+      ${icon(w.sky)}
+      <span class="weather-temp">${temp(w.now)}</span>
+      <span class="weather-text">
+        <span class="weather-cond">${escapeHtml(t(`sky.${w.sky}`))}</span>
+        ${typeof w.feels === 'number' ? `<span class="weather-feels">${escapeHtml(t('feelsLike', { temp: temp(w.feels) }))}</span>` : ''}
+      </span>
+      ${ranged ? `<span class="weather-range" role="img" aria-label="${escapeHtml(t('todayRange', { low: temp(w.low), high: temp(w.high) }))}">
+        <span class="low">${temp(w.low)}</span>
+        <span class="weather-bar"><i style="left:calc(5px + (100% - 10px) * ${(at / 100).toFixed(3)})"></i></span>
+        <span class="high">${temp(w.high)}</span>
+      </span>` : ''}
+      <svg class="weather-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS.down}</svg>
+    </button>
+    <div class="weather-more" id="weather-more"${weatherOpen ? '' : ' hidden'}>
+      <div class="weather-head"><span>${escapeHtml(t('outdoor'))} · ${escapeHtml(placeName(place))}</span><span class="weather-updated" id="weather-updated">${escapeHtml(updated)}</span></div>
+      <div class="weather-hours">
+        ${w.hours.map((h) => `<div class="weather-hour"><span>${escapeHtml(h.at || t('now'))}</span>${icon(h.sky)}<b>${temp(h.temp)}</b></div>`).join('')}
+      </div>
+      <a class="weather-credit" href="https://open-meteo.com/" target="_blank" rel="noopener">${escapeHtml(t('weatherCredit'))}</a>
+    </div>`;
+}
+
+// Shows the weather panel as it stands; hidden for a profile without a place.
+function paintWeather() {
+  const panel = document.getElementById('weather');
+  if (!panel) return;
+  const place = shownWeather();
+  panel.hidden = !place;
+  const html = place ? weatherHtml(place) : '';
+  if (panel.dataset.shown !== html) {
+    panel.innerHTML = html;
+    panel.dataset.shown = html;
+  }
 }
 
 function setText(el, text) {
@@ -2259,7 +2609,7 @@ function settingsHtml() {
   const profile = activeProfile();
   const parts = serverParts(profile.server);
   // The one starting profile, untouched, has nothing to delete.
-  const untouched = settings.profiles.length === 1 && !profile.name && profile.server === DEFAULT_SERVER && profile.system === 1 && profile.zone === 1 && !profile.auth;
+  const untouched = settings.profiles.length === 1 && !profile.name && profile.server === DEFAULT_SERVER && profile.system === 1 && profile.zone === 1 && !profile.auth && !profile.weather;
   const auth = profile.auth || { domain: '', clientId: '', audience: '', scope: '' };
   const tokens = signedIn(profile) ? storedTokens(profile) : null;
   const account = !profile.auth
@@ -2339,6 +2689,24 @@ function settingsHtml() {
           <p class="hint">${escapeHtml(t('hostHint'))}</p>
           <p class="hint">${escapeHtml(t('idHint'))}</p>
         </form>${account}
+        <div class="divider"></div>
+        <div class="switch-row">
+          <span class="field-label" id="weather-label">${escapeHtml(t('weatherFor'))}</span>
+          <button type="button" class="switch" role="switch" data-act="weather-switch" aria-checked="${!profile.weatherOff}" aria-labelledby="weather-label"><span class="switch-track"></span></button>
+        </div>
+        <div class="weather-fields"${profile.weatherOff ? ' hidden' : ''}>
+          <p class="place-now">${profile.weather ? escapeHtml(t('weatherPlace', { place: '\u0001' })).replace('\u0001', `<b>${escapeHtml(placeName(profile.weather))}</b>`) : escapeHtml(t('weatherOff'))}</p>
+          <form class="place-search" id="place-form" novalidate>
+            <input type="text" id="place-query" maxlength="60" autocomplete="off" enterkeyhint="search" aria-label="${escapeHtml(t('citySearch'))}" placeholder="${escapeHtml(t('citySearch'))}" value="${escapeHtml(profile.weather && (profile.weather.name || profile.weather.postcode) ? placeName(profile.weather) : '')}">
+            <button type="submit" class="btn">${escapeHtml(t('search'))}</button>
+          </form>
+          <p class="hint" id="place-status" role="status" hidden></p>
+          <div class="place-results" id="place-results"></div>
+          <div class="share-actions">
+            <button type="button" class="btn" data-act="place-locate">${escapeHtml(t('useMyLocation'))}</button>
+          </div>
+          <p class="hint">${escapeHtml(t('weatherHint'))}</p>
+        </div>
         <div class="divider"></div>
         <span class="field-label">${escapeHtml(t('shareLink'))}</span>
         <div class="link-text" id="share-link">${escapeHtml(shareLink())}</div>
@@ -2523,6 +2891,66 @@ function saveProfileFromForm() {
   renderAll();
   if (moved) sync();
   toast(t('saved'));
+}
+
+// ---- the weather place of the active profile (Settings) ----
+let placeResults = [];
+let placeSearch = 0;
+
+function placeStatus(text) {
+  const status = document.getElementById('place-status');
+  if (!status) return;
+  status.textContent = text;
+  status.hidden = !text;
+}
+
+function setWeatherPlace(place) {
+  activeProfile().weather = place;
+  saveSettings();
+  placeResults = [];
+  renderAll(true);
+  scheduleWeather();
+}
+
+async function searchPlaces(text, everywhere = false) {
+  const query = text.trim();
+  if (query.length < 2) return;
+  const search = (placeSearch += 1);
+  placeStatus(t('searching'));
+  document.getElementById('place-results').innerHTML = '';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WEATHER_TIMEOUT_MS);
+  let found = null;
+  try {
+    const all = await findPlaces(query, everywhere ? '' : DEFAULT_COUNTRY, 8, controller.signal);
+    // Several matches in one suburb (a street, a station) give the same weather: keep the first.
+    found = all.filter((r, i) => all.findIndex((o) => o.name === r.name && o.postcode === r.postcode && o.country === r.country) === i).slice(0, 6);
+  } catch {
+    found = null;
+  } finally {
+    clearTimeout(timer);
+  }
+  const list = document.getElementById('place-results');
+  if (search !== placeSearch || !list) return;
+  placeResults = found || [];
+  placeStatus(found === null ? t('searchFailed') : found.length ? '' : t('noPlaces'));
+  list.innerHTML = `${placeResults
+    .map((r, i) => `<button type="button" class="btn" data-act="place-pick" data-index="${i}"><span>${escapeHtml([r.name, r.postcode].filter(Boolean).join(' '))}<small>${escapeHtml(r.detail)}</small></span></button>`)
+    .join('')}${found !== null && !everywhere ? `<button type="button" class="btn text" data-act="place-world">${escapeHtml(t('searchEverywhere'))}</button>` : ''}`;
+}
+
+function locatePlace() {
+  if (!navigator.geolocation || !window.isSecureContext) {
+    placeStatus(t('locationNeedsHttps'));
+    return;
+  }
+  placeStatus(t('locating'));
+  navigator.geolocation.getCurrentPosition(
+    // To one decimal place, about 10 km: plenty for the weather.
+    (position) => setWeatherPlace(parseWeatherPlace({ name: '', lat: Math.round(position.coords.latitude * 10) / 10, lon: Math.round(position.coords.longitude * 10) / 10 })),
+    () => placeStatus(t('locationDenied')),
+    { enableHighAccuracy: false, timeout: 15000, maximumAge: 3600000 },
+  );
 }
 
 function toggleQr(button) {
@@ -2843,6 +3271,36 @@ document.addEventListener('click', (event) => {
     refreshNow();
     return;
   }
+  if (act === 'weather') {
+    weatherOpen = !weatherOpen;
+    paintWeather();
+    return;
+  }
+  if (act === 'weather-retry') {
+    fetchWeather();
+    return;
+  }
+  if (act === 'place-pick') {
+    const picked = placeResults[Number(el.dataset.index)];
+    if (picked) setWeatherPlace(parseWeatherPlace({ name: picked.name, lat: roundCoord(picked.latitude), lon: roundCoord(picked.longitude), country: picked.country, postcode: picked.postcode }));
+    return;
+  }
+  if (act === 'place-world') {
+    searchPlaces(document.getElementById('place-query').value, true);
+    return;
+  }
+  if (act === 'place-locate') {
+    locatePlace();
+    return;
+  }
+  if (act === 'weather-switch') {
+    activeProfile().weatherOff = el.getAttribute('aria-checked') === 'true';
+    saveSettings();
+    placeResults = [];
+    renderAll(true);
+    scheduleWeather();
+    return;
+  }
   if (act === 'lang') {
     if (settings.lang === el.dataset.value) return;
     settings.lang = el.dataset.value;
@@ -2976,6 +3434,11 @@ document.addEventListener('change', (event) => {
 });
 
 document.addEventListener('submit', (event) => {
+  if (event.target.id === 'place-form') {
+    event.preventDefault();
+    searchPlaces(document.getElementById('place-query').value);
+    return;
+  }
   if (event.target.id !== 'server-form') return;
   event.preventDefault();
   saveProfileFromForm();
@@ -3003,6 +3466,9 @@ window.addEventListener('hashchange', () => {
 document.addEventListener('visibilitychange', wake);
 window.addEventListener('pageshow', (event) => { if (event.persisted) wake(); });
 window.addEventListener('online', wake);
+document.addEventListener('visibilitychange', scheduleWeather);
+window.addEventListener('pageshow', (event) => { if (event.persisted) scheduleWeather(); });
+window.addEventListener('online', scheduleWeather);
 
 applyTheme();
 renderAll();
