@@ -184,6 +184,8 @@
   .status[data-state="ok"] { color: var(--text); }
   .status[data-state="down"] { color: var(--danger); }
   .status[data-state="loading"] .heart { animation: pulse 1s ease-in-out infinite; }
+  /* A refresh asked for by tapping the heart is on its way */
+  .status[data-busy] .heart { animation: pulse 0.7s ease-in-out infinite; }
   @keyframes beat {
     0%, 100% { transform: scale(1); }
     45% { transform: scale(1.4); }
@@ -758,6 +760,7 @@ const I18N = {
     offline: 'Offline',
     demo: 'Demo',
     syncNow: 'Sync now',
+    refreshed: 'Rooms refreshed',
     settings: 'Settings',
     back: 'Back',
     acServer: 'AC server',
@@ -871,6 +874,7 @@ const I18N = {
     offline: '离线',
     demo: '演示',
     syncNow: '立即同步',
+    refreshed: '房间状态已刷新',
     settings: '设置',
     back: '返回',
     acServer: '空调服务器',
@@ -1657,9 +1661,14 @@ let syncing = null;
 let syncAgain = false;
 let lastSyncStart = 0;
 
+// Nothing is read while the page is in the background (another tab or app, or
+// the phone locked). It reads again as soon as it is back on screen.
+const onScreen = () => document.visibilityState === 'visible';
+
 // Reads the AC state. If a read is already running, one more is run after it,
 // so a caller that has just written always ends up with a newer state.
 function sync() {
+  if (!onScreen()) return Promise.resolve();
   if (syncing) {
     syncAgain = true;
     return syncing;
@@ -1701,21 +1710,47 @@ function sync() {
         if (['login', 'denied', 'forbidden'].includes(err.code)) zones = null;
       }
       render();
-    } while (syncAgain);
+    } while (syncAgain && onScreen());
     syncing = null;
   })();
   return syncing;
 }
 
+// A tap on the heart (or "Try again"): reads every room and the system now,
+// whatever the timer says. If a read is already under way, another one follows
+// it, so what is shown afterwards was read after the tap. The heart pulses
+// until the answer is in, and the wait for the next sync starts over.
+let refreshing = 0;
+async function refreshNow() {
+  if (zones === null) {
+    loadError = null;
+    connection = 'loading';
+  }
+  refreshing += 1;
+  render();
+  try {
+    await sync();
+  } finally {
+    refreshing -= 1;
+  }
+  render();
+  if (!refreshing) {
+    // With rooms on screen a failed read only greys the heart, so say why.
+    if (loadError && zones !== null) toast(errorText(loadError));
+    else if (!loadError) document.getElementById('announce').textContent = t('refreshed');
+  }
+  schedulePoll();
+}
+
 let pollTimer = 0;
 function schedulePoll() {
   clearTimeout(pollTimer);
-  if (document.visibilityState !== 'visible') return;
+  if (!onScreen()) return;
   const wait = Math.max(400, pollMs() - (Date.now() - lastSyncStart));
   pollTimer = setTimeout(() => sync().then(schedulePoll), wait);
 }
 function wake() {
-  if (document.visibilityState !== 'visible') {
+  if (!onScreen()) {
     clearTimeout(pollTimer);
     return;
   }
@@ -2035,6 +2070,8 @@ function render() {
   const app = document.getElementById('app');
   const status = document.getElementById('status');
   status.dataset.state = connection;
+  if (refreshing) status.dataset.busy = '1';
+  else delete status.dataset.busy;
   // Not in sync: back to an empty grey heart.
   if (connection !== 'ok') document.getElementById('heart').classList.remove('cycle');
   setText(document.getElementById('status-text'), connection === 'ok' ? t(settings.server === 'demo' ? 'demo' : 'live') : connection === 'down' ? t('offline') : t('connecting'));
@@ -2803,12 +2840,7 @@ document.addEventListener('click', (event) => {
   const act = el.dataset.act;
 
   if (act === 'sync') {
-    if (zones === null) {
-      loadError = null;
-      connection = 'loading';
-      render();
-    }
-    sync();
+    refreshNow();
     return;
   }
   if (act === 'lang') {
