@@ -772,7 +772,7 @@ const STORAGE_KEY = 'climate.settings';
 // The build part is the time the site was published (UTC, year to second),
 // written into BUILD_STAMP by the Pages workflow. A copy that was not
 // published that way, such as one served by relay.js, shows "dev".
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.0.2';
 const BUILD_STAMP = '@BUILD_STAMP@';
 const versionText = `v${APP_VERSION}+build.${/^\d{14}$/.test(BUILD_STAMP) ? BUILD_STAMP : 'dev'}`;
 // Logins (Auth0 tokens per profile, and a login under way) are kept apart from
@@ -1539,6 +1539,33 @@ function clearTokens(profileId) {
   writeAuthStore(store);
 }
 
+// A login that ran out without the user logging out (the refresh token was
+// refused, or there was none) leaves a note behind, so that the app can ask
+// Auth0 once whether its own session still stands instead of waiting for a
+// click on Log in.
+function lapseTokens(profile) {
+  const store = readAuthStore();
+  const entry = store.tokens[profile.id];
+  store.tokens[profile.id] = { config: authKey(profile.auth), lapsed: true, user: (entry && entry.user) || '' };
+  writeAuthStore(store);
+}
+
+// Goes to Auth0 and straight back without showing anything (prompt=none) when
+// a login has lapsed: with its session still alive that signs in again
+// unseen. Tried once per lapse. Returns whether the browser is on its way.
+const SILENT_LOGIN_WAIT_MS = 120000;
+function silentLogin(profile) {
+  if (!profile.auth || !canLogin() || !onScreen()) return false;
+  const store = readAuthStore();
+  const entry = store.tokens[profile.id];
+  if (!entry || !entry.lapsed || entry.config !== authKey(profile.auth) || entry.silentFailed) return false;
+  if (Date.now() - (entry.silentAt || 0) < SILENT_LOGIN_WAIT_MS) return Boolean(store.pending && store.pending.silent);
+  entry.silentAt = Date.now();
+  writeAuthStore(store);
+  startLogin(profile, true);
+  return true;
+}
+
 // Whether a profile has a login that can still be used: a token that has not
 // run out, or a refresh token to renew it with.
 function signedIn(profile) {
@@ -1612,6 +1639,8 @@ async function tokenRequest(auth, fields) {
   } finally {
     clearTimeout(timer);
   }
+  // Busy or broken for the moment, which says nothing about the login.
+  if (response.status === 429 || response.status >= 500) throw fail('authUnreachable', auth.domain);
   if (!response.ok || !json || typeof json.access_token !== 'string') {
     throw fail('authRejected', (json && (json.error_description || json.error)) || `HTTP ${response.status}`);
   }
@@ -1619,17 +1648,17 @@ async function tokenRequest(auth, fields) {
 }
 
 // Sends the browser to Auth0 to sign in for a profile.
-async function startLogin(profile = activeProfile()) {
+async function startLogin(profile = activeProfile(), silent = false) {
   const auth = profile.auth;
   if (!auth) return;
   if (!canLogin()) {
-    toast(t('loginNeedsHttps'));
+    if (!silent) toast(t('loginNeedsHttps'));
     return;
   }
   const verifier = randomText();
   const state = randomText();
   const store = readAuthStore();
-  store.pending = { state, verifier, profile: profile.id, config: authKey(auth), redirect: appUrl() };
+  store.pending = { state, verifier, profile: profile.id, config: authKey(auth), redirect: appUrl(), silent };
   writeAuthStore(store);
   const query = new URLSearchParams({
     response_type: 'code',
@@ -1642,6 +1671,8 @@ async function startLogin(profile = activeProfile()) {
     code_challenge: await pkceChallenge(verifier),
     code_challenge_method: 'S256',
   });
+  // Without a screen: Auth0 answers at once, signed in or not.
+  if (silent) query.set('prompt', 'none');
   navigate(`https://${auth.domain}/authorize?${query}`);
 }
 
@@ -1667,8 +1698,18 @@ async function finishLogin() {
   try {
     if (!code) throw fail('authRejected', problem);
     const reply = await tokenRequest(profile.auth, { grant_type: 'authorization_code', code, code_verifier: pending.verifier, redirect_uri: pending.redirect });
-    saveTokens(profile, reply);
+    saveTokens(profile, reply, readAuthStore().tokens[profile.id]);
   } catch (err) {
+    if (pending.silent) {
+      // Auth0 has no session to reuse: leave it to the Log in button.
+      const after = readAuthStore();
+      const entry = after.tokens[profile.id];
+      if (entry && entry.lapsed) {
+        entry.silentFailed = true;
+        writeAuthStore(after);
+      }
+      return;
+    }
     toast(err.code === 'authUnreachable' ? errorText(err) : t('loginFailed', { detail: err.detail || '' }));
     return;
   }
@@ -1702,7 +1743,7 @@ async function renewTokens(profile, stale) {
     if (!entry) throw fail('login');
     if (entry.access !== stale && entry.expires - 60000 > Date.now()) return entry.access;
     if (!entry.refresh) {
-      clearTokens(profile.id);
+      lapseTokens(profile);
       throw fail('login');
     }
     try {
@@ -1711,7 +1752,7 @@ async function renewTokens(profile, stale) {
       return reply.access_token;
     } catch (err) {
       if (err.code !== 'authRejected') throw err;
-      clearTokens(profile.id);
+      lapseTokens(profile);
       throw fail('login');
     }
   };
@@ -1837,6 +1878,11 @@ function sync() {
         // Signed out or not allowed in: say so instead of showing the last
         // known rooms.
         if (['login', 'denied', 'forbidden'].includes(err.code)) zones = null;
+        // A lapsed login is first retried unseen; the page leaves for a moment.
+        if (err.code === 'login' && silentLogin(activeProfile())) {
+          loadError = null;
+          connection = 'loading';
+        }
       }
       render();
     } while (syncAgain && onScreen());

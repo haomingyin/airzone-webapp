@@ -144,6 +144,7 @@ How it works:
 1. Pressing **Log in** sends the browser to `https://<domain>/authorize` (authorization code flow with PKCE, no client secret).
 2. Auth0 comes back to the app's own address with a one-time code, which the app exchanges at `https://<domain>/oauth/token` for an access token and a refresh token.
 3. Every request to the AC server carries `Authorization: Bearer <access token>`. The app renews the token with the refresh token shortly before it expires, and once more if the AC server answers `401`.
+4. If the renewal is refused (the refresh token expired or was already used) or there is no refresh token, the app goes to Auth0 and straight back once, without showing a screen (`prompt=none`). While Auth0's own session is still alive that signs you in again with no click; otherwise the **Log in** button appears. A busy or failing Auth0 (429 or 5xx) does not end the login: the app keeps its tokens and tries again.
 4. **Log out** forgets the tokens and ends the Auth0 session.
 
 A profile with login carries a badge, **Signed in** or **Not signed in**, on its row in Settings and under the profile dropdown on the home page. When it is signed in, the home page also shows who is signed in and a **Log out** button, which asks before logging out.
@@ -163,7 +164,7 @@ In the Auth0 application (type **Single Page Application**):
 | Rotation Overlap Period | A few seconds (optional). Lets a renewal be retried when its answer was lost on a bad connection, instead of ending the login |
 | Advanced Settings → Grant Types | Authorization Code and Refresh Token |
 
-In the Auth0 API whose identifier is the profile's **API audience**: define the scopes the proxy asks for, and turn on **Allow Offline Access**. Without refresh tokens the login only lasts as long as one access token, and the app asks to log in again. With them, the login lasts as long as Auth0's refresh token lifetime (30 days unless changed), after which the app asks to log in again.
+In the Auth0 API whose identifier is the profile's **API audience**: define the scopes the proxy asks for, and turn on **Allow Offline Access**. Without refresh tokens the login only lasts as long as one access token; the app then signs in again by going to Auth0 and back, which shows as a short reload each time, and asks to log in once Auth0's session has ended. With them, the login lasts as long as Auth0's refresh token lifetime (30 days unless changed), after which the app asks to log in again.
 
 The app always requests `openid email offline_access` plus the profile's **Scopes**. The email is only shown in Settings.
 
